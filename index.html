@@ -5,35 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Generator Administrasi Soal — SMP Sunan Ampel Poncokusumo</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Mammoth.js untuk ekstrak teks file Word (.docx) langsung di browser -->
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+  <!-- SheetJS untuk Export Soal Siap Impor CBT / Excel (.xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; background-color: #F1F5F9; color: #0F172A; }
     .navy-gradient { background: linear-gradient(135deg, #0F172A 0%, #1E3A5F 100%); }
-    .paper-a4 {
-      font-family: 'Times New Roman', Times, serif;
+    .paper-sheet {
       background: #FFFFFF;
       color: #000000;
-      width: 210mm;
-      min-height: 297mm;
       margin: 0 auto;
-      padding: 16mm 18mm;
+      padding: 15mm 17mm;
       box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
     }
-    .paper-a4 table { width: 100%; border-collapse: collapse; font-size: 11pt; }
-    .paper-a4 th, .paper-a4 td { border: 1px solid #000000; padding: 5px 7px; vertical-align: top; }
-    .paper-a4 th { background-color: #F1F5F9; font-weight: bold; text-align: center; }
+    .paper-a4 { width: 210mm; min-height: 297mm; }
+    .paper-f4 { width: 215.9mm; min-height: 330mm; }
+    .paper-sheet table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+    .paper-sheet th, .paper-sheet td { border: 1px solid #000000; padding: 4px 6px; vertical-align: top; }
+    .paper-sheet th { background-color: #F1F5F9; font-weight: bold; text-align: center; }
     .kop-table td { border: none !important; padding: 1px 4px !important; }
-    .meta-table td { border: 1px solid #94A3B8 !important; padding: 4px 6px !important; font-size: 10.5pt; }
-    .ttd-table td { border: none !important; padding: 2px 6px !important; font-size: 11pt; }
+    .meta-table td { border: 1px solid #94A3B8 !important; padding: 3.5px 6px !important; font-size: 10pt; }
+    .ttd-table td { border: none !important; padding: 2px 6px !important; font-size: 10.5pt; }
 
     @media print {
       body { background: #FFFFFF !important; }
       .no-print { display: none !important; }
-      .paper-a4 {
+      .paper-sheet {
         box-shadow: none !important;
         margin: 0 !important;
-        padding: 10mm 12mm !important;
+        padding: 8mm 10mm !important;
         width: 100% !important;
       }
     }
@@ -60,11 +63,14 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="openArchiveModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition">
-          <span>📂</span> Arsip Google Docs
+          <span>📂</span> Bank Soal &amp; Arsip
         </button>
-        <button type="button" onclick="openApiModal()" id="btnApiStatus" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition">
+        <button type="button" onclick="openAdminModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition">
+          <span>⚙️</span> Format Admin
+        </button>
+        <button type="button" onclick="openApiModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition">
           <span class="w-2 h-2 rounded-full bg-amber-400" id="apiDot"></span>
-          <span id="apiStatusText">Menghubungkan Server...</span>
+          <span id="apiStatusText">Menghubungkan...</span>
         </button>
         <button type="button" onclick="saveToCloudGoogleDocs()" id="btnSaveDriveTop" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow flex items-center gap-1.5 transition">
           <span>☁️</span> Simpan ke Google Docs
@@ -77,20 +83,20 @@
       <div class="max-w-7xl mx-auto px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto">
         <div class="flex items-center gap-2 text-xs sm:text-sm">
           <button type="button" onclick="switchStep(1)" id="stepBtn1" class="px-3.5 py-1.5 rounded-lg font-bold bg-amber-500 text-slate-950 transition">
-            1. Perancangan &amp; Generate AI
+            1. Perancangan &amp; Upload Materi
           </button>
           <span class="text-slate-500">→</span>
           <button type="button" onclick="switchStep(2)" id="stepBtn2" class="px-3.5 py-1.5 rounded-lg font-semibold text-slate-300 hover:bg-slate-800 transition">
-            2. Editor &amp; Review Guru (<span id="badgeCount">0</span>)
+            2. Editor Soal, Stimulus &amp; Gambar (<span id="badgeCount">0</span>)
           </button>
           <span class="text-slate-500">→</span>
           <button type="button" onclick="switchStep(3)" id="stepBtn3" class="px-3.5 py-1.5 rounded-lg font-semibold text-slate-300 hover:bg-slate-800 transition">
-            3. 5 Dokumen Pengawas &amp; Docs
+            3. 7 Dokumen Cetak, LJS &amp; Docs
           </button>
         </div>
 
-        <div class="hidden sm:flex items-center gap-2 text-xs text-slate-300">
-          <span class="px-2.5 py-1 rounded bg-slate-800 border border-slate-700" id="envBadge">GitHub Pages + Google Drive API</span>
+        <div class="hidden md:flex items-center gap-2 text-xs text-emerald-300">
+          <span id="autosaveBadge">✓ Draft tersimpan otomatis</span>
         </div>
       </div>
     </div>
@@ -99,20 +105,22 @@
   <!-- MAIN CONTAINER -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
 
-    <!-- TAHAP 1 -->
+    <!-- =================================================================== -->
+    <!-- TAHAP 1: PERANCANGAN & UPLOAD FILE CP / TP / MATERI                 -->
+    <!-- =================================================================== -->
     <section id="step1" class="space-y-6">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
           <div>
             <h2 class="text-lg font-extrabold text-slate-900">A. Identitas Ujian &amp; Kelompok Mata Pelajaran</h2>
-            <p class="text-xs text-slate-500">Pilihan MIPA (10 PG) &amp; Non-MIPA (15 PG) otomatis mengatur struktur dan bobot skor total 100.</p>
+            <p class="text-xs text-slate-500">MIPA (10 PG / 30 soal) &amp; Non-MIPA (15 PG / 35 soal) otomatis menyeimbangkan bobot skor 100.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="fillSampleInput('nonmipa')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-              Isi Contoh Non-MIPA (Informatika IX)
+              Contoh Non-MIPA (Informatika IX)
             </button>
             <button type="button" onclick="fillSampleInput('mipa')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-              Isi Contoh MIPA (IPA VIII)
+              Contoh MIPA (IPA VIII)
             </button>
           </div>
         </div>
@@ -161,6 +169,7 @@
             <select id="inJenis" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
               <option value="STS">STS (Sumatif Tengah Semester)</option>
               <option value="SAS">SAS (Sumatif Akhir Semester)</option>
+              <option value="Sumatif Harian">Sumatif Harian (UH)</option>
             </select>
           </div>
 
@@ -198,8 +207,8 @@
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Kepala Sekolah</label>
-            <input type="text" id="inKepsek" placeholder="Nama Kepala SMP Sunan Ampel" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Kepala Sekolah (Otomatis dari Admin)</label>
+            <input type="text" id="inKepsek" placeholder="Terisi otomatis dari Pengaturan Admin" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50" />
           </div>
 
           <div>
@@ -209,12 +218,12 @@
         </div>
       </div>
 
-      <!-- PILIHAN JENIS SOAL -->
+      <!-- B. KOMPOSISI SOAL -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h2 class="text-lg font-extrabold text-slate-900">B. Pilihan Jenis &amp; Komposisi Soal</h2>
-            <p class="text-xs text-slate-500">Centang bentuk soal yang digunakan. Bobot skor diseimbangkan otomatis agar total tetap 100.</p>
+            <p class="text-xs text-slate-500">Centang bentuk soal yang diujikan. Skor total otomatis diseimbangkan menjadi 100.</p>
           </div>
           <div id="summaryPill" class="px-3.5 py-1.5 rounded-full bg-slate-900 text-amber-400 text-xs font-bold">
             Total: 35 Soal • Skor 100
@@ -264,24 +273,48 @@
         </div>
       </div>
 
-      <!-- PERANGKAT KURIKULUM -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
-        <h2 class="text-lg font-extrabold text-slate-900">C. Perangkat Kurikulum &amp; Materi Ujian</h2>
+      <!-- C. UPLOAD FILE CP, TP, MATERI + INPUT MANUAL -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">C. Sumber Acuan Soal: Upload File &amp; Input Manual</h2>
+            <p class="text-xs text-slate-500">Bapak/Ibu Guru dapat mengunggah file Modul Ajar / CP / TP / Materi (.docx, .pdf, .txt, atau foto buku) dan/atau mengisi kotak teks secara manual.</p>
+          </div>
+        </div>
 
+        <!-- AREA DROPZONE UPLOAD FILE -->
+        <div class="rounded-xl border-2 border-dashed border-amber-400 bg-amber-50/40 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="text-2xl">📎</span>
+              <div>
+                <div class="text-xs sm:text-sm font-extrabold text-slate-900">Upload File CP, TP, Modul Ajar, atau Foto Halaman Buku</div>
+                <div class="text-[11px] text-slate-600">Mendukung <b>Word (.docx)</b>, <b>PDF (.pdf)</b>, <b>Teks (.txt)</b>, dan <b>Gambar (.jpg/.png)</b> maksimal 4 MB per file.</div>
+              </div>
+            </div>
+            <label class="px-4 py-2 rounded-xl navy-gradient text-white text-xs font-bold cursor-pointer hover:opacity-95 shadow">
+              + Pilih File Acuan
+              <input type="file" id="fileCurriculumInput" multiple accept=".docx,.pdf,.txt,.jpg,.jpeg,.png" onchange="handleCurriculumFiles(event)" class="hidden" />
+            </label>
+          </div>
+          <div id="uploadedFilesList" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- KOTAK TEKS MANUAL (BISA DIEDIT LANGSUNG ATAU HASIL EKSTRAK WORD) -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Capaian Pembelajaran (CP)</label>
-            <textarea id="inCp" rows="3" placeholder="Tuliskan Capaian Pembelajaran fase D yang diujikan..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+            <textarea id="inCp" rows="3" oninput="saveLocal()" placeholder="Isi manual atau otomatis terisi saat upload file..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Tujuan Pembelajaran (TP) &amp; Alur Tujuan Pembelajaran (ATP)</label>
-            <textarea id="inTp" rows="3" placeholder="Tuliskan daftar TP / ATP yang ingin diukur dalam soal..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tujuan Pembelajaran (TP) &amp; ATP</label>
+            <textarea id="inTp" rows="3" oninput="saveLocal()" placeholder="Tuliskan TP / ATP yang ingin diukur dalam soal..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Ringkasan Materi Pokok / Catatan Guru</label>
-          <textarea id="inMateri" rows="4" placeholder="Tempelkan pokok-pokok materi yang sudah diajarkan di kelas, rumus penting, atau poin buku paket..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Ringkasan Materi Pokok / Arahan Khusus Guru</label>
+          <textarea id="inMateri" rows="4" oninput="saveLocal()" placeholder="Tempelkan materi pokok, hasil ekstrak file Word, atau arahan spesifik (misal: fokuskan soal pada Bab 2)..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
@@ -311,7 +344,7 @@
           </button>
 
           <button type="button" onclick="generateWithAI()" id="btnGenerateAI" class="px-6 py-3 rounded-xl navy-gradient hover:opacity-95 text-white text-sm font-extrabold shadow-lg flex items-center gap-2 transition">
-            <span>✨</span> Generate Soal &amp; 5 Administrasi Otomatis (AI)
+            <span>✨</span> Generate Soal &amp; 7 Kelengkapan Otomatis (AI)
           </button>
         </div>
 
@@ -328,86 +361,240 @@
       </div>
     </section>
 
-    <!-- TAHAP 2: EDITOR -->
+    <!-- =================================================================== -->
+    <!-- TAHAP 2: EDITOR SOAL, STIMULUS BACAAN, GAMBAR & AUDIT KUALITAS      -->
+    <!-- =================================================================== -->
     <section id="step2" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="filterEditor('all')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">Semua (<span id="cntAll">0</span>)</button>
-          <button type="button" onclick="filterEditor('pg')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">PG</button>
-          <button type="button" onclick="filterEditor('pgk')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">PG Kompleks</button>
-          <button type="button" onclick="filterEditor('menjodohkan')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Menjodohkan</button>
-          <button type="button" onclick="filterEditor('bs')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Benar/Salah</button>
-          <button type="button" onclick="filterEditor('uraian')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Uraian</button>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="exportJsonBackup()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">Export JSON</button>
-          <label class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
-            Import JSON <input type="file" accept=".json" onchange="importJsonBackup(event)" class="hidden" />
-          </label>
-          <button type="button" onclick="switchStep(3)" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
-            Lanjut ke Dokumen Cetak &amp; Docs →
-          </button>
-        </div>
-      </div>
-
-      <div id="editorContainer" class="space-y-4"></div>
-    </section>
-
-    <!-- TAHAP 3: 5 DOKUMEN PENGAWAS -->
-    <section id="step3" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 no-print space-y-3">
+      <!-- TOOLBAR EDITOR & SIMBOL MATEMATIKA/IPA -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3 sticky top-[104px] z-20">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="selectDocTab('kisi')" id="tabDoc_kisi" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">1. Kisi-Kisi Soal</button>
-            <button type="button" onclick="selectDocTab('kartu')" id="tabDoc_kartu" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">2. Kartu Soal</button>
-            <button type="button" onclick="selectDocTab('telaah')" id="tabDoc_telaah" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">3. Lembar Telaah</button>
-            <button type="button" onclick="selectDocTab('naskah')" id="tabDoc_naskah" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">4. Naskah / Master Soal</button>
-            <button type="button" onclick="selectDocTab('kunci')" id="tabDoc_kunci" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">5. Kunci &amp; Penskoran</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="filterEditor('all')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">Semua (<span id="cntAll">0</span>)</button>
+            <button type="button" onclick="filterEditor('pg')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">PG</button>
+            <button type="button" onclick="filterEditor('pgk')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">PG Kompleks</button>
+            <button type="button" onclick="filterEditor('menjodohkan')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Menjodohkan</button>
+            <button type="button" onclick="filterEditor('bs')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Benar/Salah</button>
+            <button type="button" onclick="filterEditor('uraian')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Uraian</button>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="shuffleMatchColumnB()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold">
-              🔀 Acak Kolom B Menjodohkan
+            <button type="button" onclick="runQualityAudit()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold">
+              🔍 Audit Kualitas Soal
+            </button>
+            <button type="button" onclick="exportCbtExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">
+              📊 Export Excel CBT
+            </button>
+            <button type="button" onclick="switchStep(3)" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
+              Lanjut ke 7 Dokumen Cetak →
+            </button>
+          </div>
+        </div>
+
+        <!-- BILAH SISIP SIMBOL MATEMATIKA / IPA -->
+        <div class="flex flex-wrap items-center gap-1 pt-2 border-t border-slate-100 text-xs">
+          <span class="text-[11px] font-bold text-slate-500 mr-1">Sisip Simbol Cepat:</span>
+          <button type="button" onclick="insertMathSymbol('×')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">×</button>
+          <button type="button" onclick="insertMathSymbol('÷')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">÷</button>
+          <button type="button" onclick="insertMathSymbol('±')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">±</button>
+          <button type="button" onclick="insertMathSymbol('√')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">√</button>
+          <button type="button" onclick="insertMathSymbol('²')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">²</button>
+          <button type="button" onclick="insertMathSymbol('³')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">³</button>
+          <button type="button" onclick="insertMathSymbol('°')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">°</button>
+          <button type="button" onclick="insertMathSymbol('≤')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">≤</button>
+          <button type="button" onclick="insertMathSymbol('≥')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">≥</button>
+          <button type="button" onclick="insertMathSymbol('≠')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">≠</button>
+          <button type="button" onclick="insertMathSymbol('π')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">π</button>
+          <button type="button" onclick="insertMathSymbol('→')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">→</button>
+          <button type="button" onclick="insertMathSymbol('½')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">½</button>
+          <button type="button" onclick="insertMathSymbol('¼')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">¼</button>
+          <button type="button" onclick="insertMathSymbol('¾')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded font-mono">¾</button>
+        </div>
+      </div>
+
+      <!-- HASIL AUDIT KUALITAS SOAL -->
+      <div id="auditResultBox" class="hidden rounded-2xl bg-indigo-50 border border-indigo-200 p-4 text-xs space-y-1.5"></div>
+
+      <!-- DAFTAR KARTU SOAL -->
+      <div id="editorContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAHAP 3: 7 DOKUMEN ADMINISTRASI, PAKET A/B, LJS & GOOGLE DOCS       -->
+    <!-- =================================================================== -->
+    <section id="step3" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 no-print space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5" id="docTabsWrapper">
+            <button type="button" onclick="selectDocTab('kisi')" id="tabDoc_kisi" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">1. Kisi-Kisi</button>
+            <button type="button" onclick="selectDocTab('kartu')" id="tabDoc_kartu" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">2. Kartu Soal</button>
+            <button type="button" onclick="selectDocTab('telaah')" id="tabDoc_telaah" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">3. Lembar Telaah</button>
+            <button type="button" onclick="selectDocTab('naskah')" id="tabDoc_naskah" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">4. Naskah Soal</button>
+            <button type="button" onclick="selectDocTab('kunci')" id="tabDoc_kunci" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">5. Kunci &amp; Rubrik</button>
+            <button type="button" onclick="selectDocTab('ljs')" id="tabDoc_ljs" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">6. Lembar Jawaban (LJS)</button>
+            <button type="button" onclick="selectDocTab('analisis')" id="tabDoc_analisis" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">7. Analisis &amp; Remedial</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="togglePaketAB()" id="btnPaketMode" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">
+              📄 Paket A (Asli)
             </button>
             <button type="button" onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">
               🖨️ Cetak / PDF
             </button>
             <button type="button" onclick="downloadWordDoc()" class="px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold">
-              📄 Unduh Word (.doc)
+              📝 Word (.doc)
             </button>
             <button type="button" onclick="saveToCloudGoogleDocs()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow">
-              ☁️ Simpan ke Google Docs (Subfolder Mapel)
+              ☁️ Simpan ke Google Docs
             </button>
           </div>
         </div>
       </div>
 
       <div class="overflow-x-auto pb-8">
-        <div id="documentPreviewArea" class="paper-a4"></div>
+        <div id="documentPreviewArea" class="paper-sheet paper-a4"></div>
       </div>
     </section>
 
   </main>
 
-  <!-- MODAL PENGATURAN KONEKSI -->
+  <!-- MODAL PENGATURAN FORMAT ADMIN (DILINDUNGI PIN) -->
+  <div id="adminModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 class="font-extrabold text-base text-slate-900">Pengaturan Format Output Dokumen (Admin / Kurikulum)</h3>
+          <p class="text-xs text-slate-500">Perubahan di sini tersimpan di server dan otomatis mengubah format cetak &amp; Google Docs seluruh guru.</p>
+        </div>
+        <button type="button" onclick="closeModal('adminModal')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto space-y-4 pr-1 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold mb-1">Nama Yayasan (Kop Baris 1)</label>
+            <input type="text" id="admYayasan" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Nama Sekolah (Kop Baris 2)</label>
+            <input type="text" id="admSekolah" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Akreditasi &amp; NPSN (Kop Baris 3)</label>
+            <input type="text" id="admSub" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Alamat &amp; Website (Kop Baris 4)</label>
+            <input type="text" id="admAlamat" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-bold mb-1">URL Logo Sekolah (PNG/JPG Online)</label>
+            <input type="url" id="admLogo" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Nama Kepala Sekolah</label>
+            <input type="text" id="admKepsekNama" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">NIP Kepala Sekolah</label>
+            <input type="text" id="admKepsekNip" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Nama Waka Kurikulum</label>
+            <input type="text" id="admWakaNama" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">NIP Waka Kurikulum</label>
+            <input type="text" id="admWakaNip" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t">
+          <div>
+            <label class="block font-bold mb-1">Ukuran Kertas</label>
+            <select id="admPaper" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5">
+              <option value="A4">A4 (210 × 297 mm)</option>
+              <option value="F4">F4 / Folio (215 × 330 mm)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Jenis Huruf</label>
+            <select id="admFont" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5">
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Arial">Arial</option>
+              <option value="Calibri">Calibri</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Gaya Opsi PG</label>
+            <select id="admOptionStyle" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5">
+              <option value="UPPER">Huruf Kapital (A. B. C. D.)</option>
+              <option value="LOWER">Huruf Kecil (a. b. c. d.)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Kolom Pengesahan</label>
+            <select id="admTtdFormat" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5">
+              <option value="2kolom">2 Kolom (Kepsek &amp; Guru)</option>
+              <option value="3kolom">3 Kolom (Kepsek, Waka, Guru)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t">
+          <label class="block font-bold mb-1.5">Kelengkapan Dokumen yang Diaktifkan dalam Bundel Cetak &amp; Google Docs:</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-xl border">
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="admDocChk" value="kisi" checked /> 1. Kisi-Kisi</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="admDocChk" value="kartu" checked /> 2. Kartu Soal</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="admDocChk" value="telaah" checked /> 3. Lembar Telaah</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="admDocChk" value="naskah" checked /> 4. Naskah Soal</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="admDocChk" value="kunci" checked /> 5. Kunci &amp; Rubrik</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="admDocChk" value="ljs" checked /> 6. Lembar Jawaban</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="admDocChk" value="analisis" checked /> 7. Analisis &amp; Remedial</label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold mb-1">Redaksi Petunjuk Umum Naskah Ujian</label>
+          <textarea id="admPetunjuk" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-300 p-3 rounded-xl flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-amber-950">PIN Keamanan Admin (Default: <code>essapo2026</code>)</div>
+            <div class="text-[11px] text-amber-800">Masukkan PIN Admin untuk menyimpan perubahan format.</div>
+          </div>
+          <input type="password" id="admPinInput" placeholder="Masukkan PIN Admin" class="rounded-lg border border-amber-400 px-3 py-1.5 bg-white font-bold" />
+        </div>
+      </div>
+
+      <div class="pt-3 border-t flex justify-end gap-2">
+        <button type="button" onclick="closeModal('adminModal')" class="px-4 py-2 rounded-lg bg-slate-100 text-xs font-bold">Batal</button>
+        <button type="button" onclick="submitAdminSettings()" id="btnSaveAdmin" class="px-5 py-2 rounded-lg navy-gradient text-white text-xs font-extrabold">
+          Simpan Pengaturan Format ke Server
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONEKSI SERVER -->
   <div id="apiModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-base text-slate-900">Pengaturan Server Apps Script &amp; AI</h3>
-        <button type="button" onclick="closeApiModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+        <h3 class="font-extrabold text-base text-slate-900">Pengaturan Server Apps Script &amp; Folder Drive</h3>
+        <button type="button" onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">URL Web App Google Apps Script (/exec)</label>
-        <input type="url" id="inputGasUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+        <input type="url" id="inputGasUrl" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
       </div>
       <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">Gemini API Key Cadangan (Opsional jika sudah ada di server)</label>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Gemini API Key Cadangan (Opsional)</label>
         <input type="password" id="inputApiKey" placeholder="AIzaSy..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
       </div>
       <div class="pt-2 border-t border-slate-100 flex flex-wrap justify-between gap-2">
         <button type="button" onclick="runInitFolders()" id="btnInitFolders" class="px-3 py-2 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold hover:bg-emerald-100">
-          📁 Buat 12 Subfolder Mapel
+          📁 Sinkronkan 12 Subfolder Mapel
         </button>
         <button type="button" onclick="saveApiKeyLocal()" class="px-4 py-2 rounded-lg navy-gradient text-white text-xs font-bold">
           Simpan &amp; Tes Koneksi
@@ -416,15 +603,15 @@
     </div>
   </div>
 
-  <!-- MODAL ARSIP GOOGLE DOCS -->
+  <!-- MODAL BANK SOAL & ARSIP GOOGLE DOCS -->
   <div id="archiveModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between border-b pb-3">
         <div>
-          <h3 class="font-extrabold text-base text-slate-900">Arsip Google Docs Tersimpan (Per Subfolder Mapel)</h3>
-          <p class="text-xs text-slate-500">Dokumen tersimpan otomatis di dalam folder utama Web App SMP Sunan Ampel Poncokusumo.</p>
+          <h3 class="font-extrabold text-base text-slate-900">Bank Soal &amp; Arsip Google Docs (Per Subfolder Mapel)</h3>
+          <p class="text-xs text-slate-500">Buka dokumen Google Docs atau muat ulang arsip soal ke dalam Editor untuk direvisi.</p>
         </div>
-        <button type="button" onclick="closeArchiveModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        <button type="button" onclick="closeModal('archiveModal')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
       <div id="archiveContent" class="flex-1 overflow-y-auto text-xs space-y-2">
         Memuat daftar arsip dari Google Drive...
@@ -439,7 +626,7 @@
       <h3 class="font-extrabold text-lg text-slate-900" id="resTitle">Berhasil Disimpan ke Google Docs!</h3>
       <p class="text-xs text-slate-600 leading-relaxed" id="resDesc"></p>
       <div class="flex flex-col gap-2 pt-2" id="resLinks"></div>
-      <button type="button" onclick="document.getElementById('resultModal').classList.add('hidden')" class="w-full py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
+      <button type="button" onclick="closeModal('resultModal')" class="w-full py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
         Tutup
       </button>
     </div>
@@ -457,6 +644,29 @@
       'Matematika', 'IPA', 'IPS', 'PJOK',
       'Seni Budaya', 'Bahasa JAWA', 'Informatika', 'Aswaja'
     ];
+
+    let formatSettings = {
+      kopYayasan: 'YAYASAN PENDIDIKAN ISLAM SUNAN AMPEL',
+      kopSekolah: 'SMP SUNAN AMPEL PONCOKUSUMO',
+      kopSub: 'STATUS: TERAKREDITASI "A" | NPSN: 20517562',
+      kopAlamat: 'Jl. Subandi No. 59, Wonomulyo, Kec. Poncokusumo, Kab. Malang | Website: essapo.sch.id',
+      logoUrl: 'https://i.ibb.co.com/8nyDsRKz/LOGO-RESMI-SMP-SUNAN-AMPEL-NEW.png',
+      kepsekNama: 'Drs. H. Mulyadi, M.Pd.',
+      kepsekNip: '19681120 199403 1 003',
+      wakaNama: 'Waka Kurikulum SMP Sunan Ampel',
+      wakaNip: '-',
+      ttdFormat: '2kolom',
+      paperSize: 'A4',
+      fontFamily: 'Times New Roman',
+      optionStyle: 'UPPER',
+      petunjukUmum: '1) Berdoalah sebelum mengerjakan soal. 2) Tulislah identitas diri secara lengkap pada Lembar Jawaban Siswa (LJS). 3) Bacalah setiap petunjuk bagian soal dengan teliti. 4) Periksa kembali pekerjaan Anda sebelum diserahkan kepada pengawas.',
+      enabledDocs: ['kisi', 'kartu', 'telaah', 'naskah', 'kunci', 'ljs', 'analisis']
+    };
+
+    let attachedFiles = []; // { name, mimeType, base64 }
+    let lastFocusedInput = null;
+    let paketMode = 'A'; // 'A' atau 'B'
+    let paketBQuestions = [];
 
     let appState = {
       meta: {
@@ -484,6 +694,12 @@
       editorFilter: 'all'
     };
 
+    document.addEventListener('focusin', (e) => {
+      if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text'))) {
+        lastFocusedInput = e.target;
+      }
+    });
+
     function getEndpointUrl() {
       const custom = localStorage.getItem('essapo_gas_url');
       if (custom && custom.startsWith('https://script.google.com/')) return custom;
@@ -493,28 +709,25 @@
     async function callAppsScriptApi(payloadObj) {
       const endpoint = getEndpointUrl();
       if (!endpoint || !endpoint.startsWith('https://script.google.com/')) {
-        throw new Error('URL Google Apps Script (/exec) belum dipasang di index.html atau di menu Pengaturan Server.');
+        throw new Error('URL Google Apps Script (/exec) belum diatur.');
       }
-
-      // Gunakan text/plain agar browser tidak memicu CORS preflight OPTIONS yang ditolak Apps Script
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payloadObj),
         redirect: 'follow'
       });
-
       const text = await response.text();
       try {
         return JSON.parse(text);
       } catch (e) {
-        throw new Error('Respons server tidak valid. Pastikan akses Web App diatur ke "Anyone" dan sudah Deploy New Version.');
+        throw new Error('Respons server tidak valid. Pastikan deployment Apps Script diatur ke Anyone & New Version.');
       }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       try {
-        const saved = localStorage.getItem('essapo_ai_exam_github_v1');
+        const saved = localStorage.getItem('essapo_ai_exam_pro_v1');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.meta) appState = Object.assign(appState, parsed);
@@ -534,10 +747,17 @@
         const res = await callAppsScriptApi({ action: 'checkConfig' });
         if (res && res.success) {
           dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-          txt.textContent = res.hasServerKey ? 'Server & AI Aktif' : 'Drive Aktif (Isi API Key)';
+          txt.textContent = res.hasServerKey ? 'Server & AI Aktif' : 'Drive Aktif';
+          if (res.formatSettings) {
+            formatSettings = Object.assign(formatSettings, res.formatSettings);
+            if (!document.getElementById('inKepsek').value) {
+              document.getElementById('inKepsek').value = formatSettings.kepsekNama || '';
+            }
+            applyEnabledDocTabs();
+          }
         } else {
           dot.className = 'w-2 h-2 rounded-full bg-red-400';
-          txt.textContent = 'Cek Koneksi Server';
+          txt.textContent = 'Cek Server';
         }
       } catch (err) {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
@@ -545,9 +765,19 @@
       }
     }
 
+    function applyEnabledDocTabs() {
+      const enabled = formatSettings.enabledDocs || ['kisi', 'kartu', 'telaah', 'naskah', 'kunci', 'ljs', 'analisis'];
+      ['kisi', 'kartu', 'telaah', 'naskah', 'kunci', 'ljs', 'analisis'].forEach(t => {
+        const btn = document.getElementById('tabDoc_' + t);
+        if (btn) btn.classList.toggle('hidden', !enabled.includes(t));
+      });
+    }
+
     function saveLocal() {
       syncStateFromForm();
-      localStorage.setItem('essapo_ai_exam_github_v1', JSON.stringify(appState));
+      try {
+        localStorage.setItem('essapo_ai_exam_pro_v1', JSON.stringify(appState));
+      } catch (e) {}
       updateBadges();
     }
 
@@ -560,7 +790,7 @@
       appState.meta.waktu = document.getElementById('inWaktu').value;
       appState.meta.guru = document.getElementById('inGuru').value;
       appState.meta.nipGuru = document.getElementById('inNipGuru').value;
-      appState.meta.kepsek = document.getElementById('inKepsek').value;
+      appState.meta.kepsek = document.getElementById('inKepsek').value || formatSettings.kepsekNama;
       appState.meta.penelaah = document.getElementById('inPenelaah').value;
       appState.meta.cp = document.getElementById('inCp').value;
       appState.meta.tp = document.getElementById('inTp').value;
@@ -584,7 +814,7 @@
       document.getElementById('inWaktu').value = m.waktu || '90 Menit';
       document.getElementById('inGuru').value = m.guru || '';
       document.getElementById('inNipGuru').value = m.nipGuru || '';
-      document.getElementById('inKepsek').value = m.kepsek || '';
+      document.getElementById('inKepsek').value = m.kepsek || formatSettings.kepsekNama || '';
       document.getElementById('inPenelaah').value = m.penelaah || '';
       document.getElementById('inCp').value = m.cp || '';
       document.getElementById('inTp').value = m.tp || '';
@@ -629,7 +859,6 @@
       if (document.getElementById('chkUraian').checked) plan.push({ type: 'uraian', count: 5, weight: isMipa ? 8 : 6 });
 
       if (plan.length === 0) return [];
-
       const rawTotal = plan.reduce((acc, p) => acc + (p.count * p.weight), 0);
       if (rawTotal !== 100) {
         const totalItems = plan.reduce((acc, p) => acc + p.count, 0);
@@ -654,6 +883,79 @@
       const plan = getActiveDistribution();
       const totalSoal = plan.reduce((a, b) => a + b.count, 0);
       document.getElementById('summaryPill').textContent = 'Total: ' + totalSoal + ' Soal • Skor 100';
+    }
+
+    // =========================================================================
+    // HANDLE UPLOAD FILE CP / TP / MATERI (.docx, .pdf, .txt, Gambar)
+    // =========================================================================
+    async function handleCurriculumFiles(ev) {
+      const files = Array.from(ev.target.files || []);
+      for (const file of files) {
+        if (file.size > 4.2 * 1024 * 1024) {
+          alert('File ' + file.name + ' melebihi batas 4 MB. Silakan perkecil ukuran PDF/Gambar terlebih dahulu.');
+          continue;
+        }
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.docx')) {
+          try {
+            const arrayBuffer = await file.arrayBuffer();
+            const res = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+            const extracted = (res.value || '').trim();
+            if (extracted) {
+              const cur = document.getElementById('inMateri').value;
+              document.getElementById('inMateri').value = (cur ? cur + '\n\n' : '') + '--- Isi File: ' + file.name + ' ---\n' + extracted.slice(0, 12000);
+              saveLocal();
+              renderUploadedBadges(file.name + ' (Teks diekstrak ke kotak Materi)');
+            }
+          } catch (err) {
+            alert('Gagal membaca file Word ' + file.name + ': ' + err.message);
+          }
+        } else if (lower.endsWith('.txt')) {
+          const txt = await file.text();
+          const cur = document.getElementById('inMateri').value;
+          document.getElementById('inMateri').value = (cur ? cur + '\n\n' : '') + '--- Isi File: ' + file.name + ' ---\n' + txt.slice(0, 12000);
+          saveLocal();
+          renderUploadedBadges(file.name + ' (Teks dimuat)');
+        } else {
+          // PDF atau Gambar -> simpan sebagai inlineData multimodal untuk dikirim ke Gemini
+          const base64 = await fileToBase64(file);
+          attachedFiles.push({
+            name: file.name,
+            mimeType: file.type || (lower.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+            base64: base64
+          });
+          renderUploadedBadges();
+        }
+      }
+      ev.target.value = '';
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).split(',')[1]);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+    }
+
+    function removeAttachedFile(idx) {
+      attachedFiles.splice(idx, 1);
+      renderUploadedBadges();
+    }
+
+    function renderUploadedBadges(extraNote) {
+      const wrap = document.getElementById('uploadedFilesList');
+      let html = attachedFiles.map((f, idx) =>
+        '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-xs font-semibold text-slate-800">' +
+          '📄 ' + escapeHtml(f.name) +
+          ' <button type="button" onclick="removeAttachedFile(' + idx + ')" class="text-rose-600 font-bold ml-1">✕</button>' +
+        '</span>'
+      ).join('');
+      if (extraNote) {
+        html += '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-semibold">✓ ' + escapeHtml(extraNote) + '</span>';
+      }
+      wrap.innerHTML = html;
     }
 
     function fillSampleInput(mode) {
@@ -745,6 +1047,7 @@
       });
 
       appState.questions = list;
+      paketMode = 'A';
       prepareShuffledColB();
       saveLocal();
       switchStep(2);
@@ -767,15 +1070,18 @@
         box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         bar.style.width = '30%';
         pct.textContent = '30%';
-        lbl.textContent = 'Mengirim perangkat CP/TP/Materi ke Server AI Sekolah...';
+        lbl.textContent = attachedFiles.length > 0
+          ? 'Membaca file lampiran PDF/Gambar & CP/TP dengan Gemini AI...'
+          : 'Mengirim perangkat CP/TP/Materi ke Gemini AI...';
 
         const rincian = plan.map(p => '- ' + p.type.toUpperCase() + ': ' + p.count + ' butir').join('\n');
         const prompt = 'Anda adalah guru profesional SMP pembuat soal ujian standar pengawas sekolah di SMP Sunan Ampel Poncokusumo.\n' +
           'Buatlah paket soal ' + appState.meta.jenis + ' Mata Pelajaran ' + appState.meta.mapel + ' Kelas ' + appState.meta.kelas + ' Semester ' + appState.meta.semester + '.\n' +
-          'CP: ' + (appState.meta.cp || '-') + '\n' +
-          'TP/ATP: ' + (appState.meta.tp || '-') + '\n' +
-          'Materi Pokok: ' + (appState.meta.materi || '-') + '\n' +
-          'Proporsi Kognitif: ' + appState.meta.kognitif + '\n\n' +
+          'CP: ' + (appState.meta.cp || 'Sesuai dokumen lampiran') + '\n' +
+          'TP/ATP: ' + (appState.meta.tp || 'Sesuai dokumen lampiran') + '\n' +
+          'Materi Pokok / Arahan Guru: ' + (appState.meta.materi || 'Sesuai dokumen lampiran') + '\n' +
+          'Proporsi Kognitif: ' + appState.meta.kognitif + '\n' +
+          'Aturan Kualitas: Pastikan panjang keempat opsi PG seimbang, sebaran kunci PG merata (A/B/C/D), dan kata negatif seperti KECUALI/BUKAN ditulis huruf kapital.\n\n' +
           'Rincian jumlah soal WAJIB PERSIS sesuai daftar berikut:\n' + rincian + '\n\n' +
           'Kembalikan HANYA objek JSON valid dengan struktur:\n' +
           '{"questions":[{"type":"pg | pgk | menjodohkan | bs | uraian","tp":"ringkasan TP terkait","materi":"sub materi spesifik","indikator":"indikator soal format ABCD","level":"C1/C2/C3/C4/C5","question":"teks pertanyaan (untuk pg, pgk, uraian)","options":["opsi A","opsi B","opsi C","opsi D"],"answer":"A/B/C/D (untuk pg) atau Benar/Salah (untuk bs)","answers":["A","C"],"premise":"pernyataan kolom A (khusus menjodohkan)","match":"pasangan kolom B (khusus menjodohkan)","statement":"pernyataan (khusus bs)","rubric":"pedoman penskoran rinci (khusus uraian)"}]}';
@@ -788,7 +1094,8 @@
         const res = await callAppsScriptApi({
           action: 'generateAI',
           prompt: prompt,
-          clientApiKey: localKey
+          clientApiKey: localKey,
+          attachedFiles: attachedFiles
         });
 
         if (!res || !res.success) {
@@ -812,6 +1119,7 @@
           return q;
         });
 
+        paketMode = 'A';
         prepareShuffledColB();
         saveLocal();
         switchStep(2);
@@ -823,22 +1131,240 @@
       }
     }
 
+    // =========================================================================
+    // EDITOR: STIMULUS BACAAN, GAMBAR PENDUKUNG (SVG->PNG / UPLOAD), & SIMBOL
+    // =========================================================================
+    function insertMathSymbol(sym) {
+      if (!lastFocusedInput) return alert('Klik dulu di dalam kotak teks soal atau opsi jawaban tempat simbol akan disisipkan.');
+      const start = lastFocusedInput.selectionStart || 0;
+      const end = lastFocusedInput.selectionEnd || 0;
+      const val = lastFocusedInput.value;
+      lastFocusedInput.value = val.slice(0, start) + sym + val.slice(end);
+      lastFocusedInput.focus();
+      lastFocusedInput.selectionStart = lastFocusedInput.selectionEnd = start + sym.length;
+      lastFocusedInput.dispatchEvent(new Event('change'));
+    }
+
+    function toggleRtlQuestion(idx) {
+      appState.questions[idx].isRtl = !appState.questions[idx].isRtl;
+      saveLocal();
+      renderEditor();
+    }
+
+    async function generateStimulusForQuestion(idx) {
+      const q = appState.questions[idx];
+      const sel = document.getElementById('stimType_' + idx);
+      const btn = document.getElementById('btnStim_' + idx);
+      const stimType = sel ? sel.value : 'Wacana Informatif Singkat';
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Menyusun Stimulus...';
+      try {
+        const res = await callAppsScriptApi({
+          action: 'generateStimulus',
+          questionObj: q,
+          stimulusType: stimType,
+          meta: appState.meta,
+          clientApiKey: localStorage.getItem('essapo_gemini_key') || ''
+        });
+        if (!res || !res.success) throw new Error(res.message || 'Gagal membuat stimulus.');
+        q.stimulus = (res.data && res.data.stimulus) ? res.data.stimulus : '';
+        saveLocal();
+        renderEditor();
+      } catch (err) {
+        alert('Gagal membuat stimulus: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '📝 Buat Stimulus (AI)'; }
+      }
+    }
+
+    function removeStimulus(idx) {
+      delete appState.questions[idx].stimulus;
+      delete appState.questions[idx].stimulusRangeTo;
+      saveLocal();
+      renderEditor();
+    }
+
+    async function generateVisualForQuestion(idx) {
+      const q = appState.questions[idx];
+      const sel = document.getElementById('visMode_' + idx);
+      const btn = document.getElementById('btnVis_' + idx);
+      const visualMode = sel ? sel.value : 'diagram';
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Menggambar...';
+      try {
+        const res = await callAppsScriptApi({
+          action: 'generateVisual',
+          questionObj: q,
+          visualMode: visualMode,
+          meta: appState.meta,
+          clientApiKey: localStorage.getItem('essapo_gemini_key') || ''
+        });
+        if (!res || !res.success) throw new Error(res.message || 'Gagal membuat gambar.');
+        const svgCode = (res.data && res.data.svgCode) ? res.data.svgCode : '';
+        if (!svgCode.includes('<svg')) throw new Error('Format gambar tidak valid.');
+
+        // Konversi SVG ke PNG DataURL agar kompatibel 100% dengan Google Docs & Cetak
+        const pngDataUrl = await svgStringToPngDataUrl(svgCode, 520, 300);
+        q.imageDataUrl = pngDataUrl;
+        q.imageCaption = (res.data && res.data.caption) ? res.data.caption : '';
+        saveLocal();
+        renderEditor();
+      } catch (err) {
+        alert('Gagal membuat gambar: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🖼️ Buat Gambar (AI)'; }
+      }
+    }
+
+    function svgStringToPngDataUrl(svgStr, width, height) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          canvas.width = width * 2; // 2x retina crispness
+          canvas.height = height * 2;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = function() {
+          URL.revokeObjectURL(url);
+          reject(new Error('Gagal merender SVG ke PNG.'));
+        };
+        img.src = url;
+      });
+    }
+
+    function uploadManualImageForQuestion(idx, ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxW = 640;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          appState.questions[idx].imageDataUrl = canvas.toDataURL('image/png');
+          appState.questions[idx].imageCaption = file.name.replace(/\.[^.]+$/, '');
+          saveLocal();
+          renderEditor();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeQuestionImage(idx) {
+      delete appState.questions[idx].imageDataUrl;
+      delete appState.questions[idx].imageCaption;
+      saveLocal();
+      renderEditor();
+    }
+
+    function runQualityAudit() {
+      const box = document.getElementById('auditResultBox');
+      const issues = [];
+      const keyCounts = { A: 0, B: 0, C: 0, D: 0 };
+
+      appState.questions.forEach((q, i) => {
+        const no = i + 1;
+        if (q.type === 'pg') {
+          if (keyCounts.hasOwnProperty(q.answer)) keyCounts[q.answer]++;
+          const lens = (q.options || []).map(o => String(o || '').length);
+          const maxL = Math.max(...lens);
+          const minL = Math.min(...lens);
+          if (maxL > minL * 2.8 && minL > 0) {
+            issues.push('No. ' + no + ': Panjang opsi jawaban kurang seimbang (opsi terpanjang ' + maxL + ' huruf vs terpendek ' + minL + ' huruf).');
+          }
+        }
+        const qTxt = String(q.question || '');
+        if (/\b(kecuali|bukan)\b/.test(qTxt)) {
+          issues.push('No. ' + no + ': Kata "kecuali/bukan" sebaiknya ditulis huruf KAPITAL agar terbaca jelas oleh siswa.');
+        }
+      });
+
+      const pgTotal = keyCounts.A + keyCounts.B + keyCounts.C + keyCounts.D;
+      let summary = '<b>Hasil Audit Kualitas Butir Soal:</b> Sebaran Kunci PG → A: ' + keyCounts.A + ', B: ' + keyCounts.B + ', C: ' + keyCounts.C + ', D: ' + keyCounts.D + ' (dari ' + pgTotal + ' soal PG).';
+      if (issues.length === 0) {
+        summary += '<div class="text-emerald-700 font-bold mt-1">✓ Seluruh butir soal telah memenuhi kaidah keseimbangan pengecoh dan penulisan!</div>';
+      } else {
+        summary += '<ul class="list-disc pl-5 mt-1 text-amber-900">' + issues.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>';
+      }
+      box.innerHTML = summary;
+      box.classList.remove('hidden');
+    }
+
+    function exportCbtExcel() {
+      if (appState.questions.length === 0) return alert('Belum ada soal untuk diekspor.');
+      const rows = appState.questions.map((q, i) => ({
+        'No': i + 1,
+        'Jenis Soal': q.type.toUpperCase(),
+        'Level Kognitif': q.level || 'C2',
+        'Stimulus Bacaan': q.stimulus || '',
+        'Pertanyaan / Premis': q.question || q.premise || q.statement || '',
+        'Opsi A': (q.options && q.options[0]) || '',
+        'Opsi B': (q.options && q.options[1]) || '',
+        'Opsi C': (q.options && q.options[2]) || '',
+        'Opsi D': (q.options && q.options[3]) || '',
+        'Kunci Jawaban': q.type === 'pgk' ? (q.answers || []).join(', ') : (q.match || q.answer || q.rubric || ''),
+        'Bobot Skor': q.skor || 0
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Bank_Soal_CBT');
+      XLSX.writeFile(wb, 'Export_CBT_' + appState.meta.mapel + '_Kelas_' + appState.meta.kelas + '.xlsx');
+    }
+
     function prepareShuffledColB() {
       const matches = appState.questions.filter(q => q.type === 'menjodohkan').map(q => q.match);
       const arr = matches.slice();
       for (let i = arr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        const tmp = arr[i];
-        arr[i] = arr[j];
-        arr[j] = tmp;
+        const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
       }
       appState.shuffledColB = arr;
     }
 
-    function shuffleMatchColumnB() {
-      prepareShuffledColB();
-      saveLocal();
+    function togglePaketAB() {
+      if (paketMode === 'A') {
+        // Buat Paket B dengan mengacak posisi opsi PG & urutan soal per jenis
+        const letters = ['A', 'B', 'C', 'D'];
+        paketBQuestions = appState.questions.map(q => {
+          const copy = JSON.parse(JSON.stringify(q));
+          if (copy.type === 'pg' && Array.isArray(copy.options) && copy.options.length === 4) {
+            const correctIdx = letters.indexOf(String(copy.answer || 'A').toUpperCase());
+            const correctText = copy.options[correctIdx >= 0 ? correctIdx : 0];
+            const shuffled = copy.options.slice().sort(() => Math.random() - 0.5);
+            copy.options = shuffled;
+            copy.answer = letters[shuffled.indexOf(correctText)] || 'A';
+          }
+          return copy;
+        });
+        paketMode = 'B';
+        document.getElementById('btnPaketMode').textContent = '📄 Paket B (Opsi Acak)';
+      } else {
+        paketMode = 'A';
+        document.getElementById('btnPaketMode').textContent = '📄 Paket A (Asli)';
+      }
       renderDocumentPreview();
+    }
+
+    function getActiveQuestionsForDocs() {
+      return (paketMode === 'B' && paketBQuestions.length === appState.questions.length)
+        ? paketBQuestions
+        : appState.questions;
     }
 
     function switchStep(step) {
@@ -912,19 +1438,69 @@
           '</div>';
         }
 
+        const stimulusBoxHtml = q.stimulus
+          ? '<div class="mb-2 p-3 rounded-lg bg-amber-50/70 border border-amber-300 space-y-1.5">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
+                '<span class="font-bold text-amber-900">📖 Teks Bacaan / Tabel Stimulus</span>' +
+                '<div class="flex items-center gap-2">' +
+                  '<span>Berlaku s.d. No:</span>' +
+                  '<input type="number" min="' + (idx + 1) + '" max="' + appState.questions.length + '" value="' + (q.stimulusRangeTo || (idx + 1)) + '" onchange="updateQuestionField(' + idx + ', \'stimulusRangeTo\', this.value)" class="w-14 rounded border border-amber-400 px-1.5 py-0.5 text-center font-bold bg-white" />' +
+                  '<button type="button" onclick="removeStimulus(' + idx + ')" class="text-rose-600 font-bold">Hapus</button>' +
+                '</div>' +
+              '</div>' +
+              '<textarea rows="3" onchange="updateQuestionField(' + idx + ', \'stimulus\', this.value)" class="w-full rounded border border-amber-300 p-2 text-xs bg-white">' + escapeHtml(q.stimulus) + '</textarea>' +
+            '</div>'
+          : '';
+
+        const imageBoxHtml = q.imageDataUrl
+          ? '<div class="mb-2 p-3 rounded-lg bg-slate-50 border border-slate-300 flex flex-wrap items-start gap-3">' +
+              '<img src="' + q.imageDataUrl + '" class="max-h-40 rounded border bg-white" />' +
+              '<div class="flex-1 space-y-1.5 text-xs">' +
+                '<div class="font-bold text-slate-700">🖼️ Gambar Pendukung Soal</div>' +
+                '<input type="text" value="' + escapeHtml(q.imageCaption || '') + '" onchange="updateQuestionField(' + idx + ', \'imageCaption\', this.value)" placeholder="Keterangan gambar (opsional)..." class="w-full rounded border border-slate-300 px-2 py-1 text-xs" />' +
+                '<button type="button" onclick="removeQuestionImage(' + idx + ')" class="px-2.5 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[11px]">Hapus Gambar</button>' +
+              '</div>' +
+            '</div>'
+          : '';
+
         const mainText = q.type === 'menjodohkan' ? (q.premise || '') : (q.type === 'bs' ? (q.statement || q.question || '') : (q.question || ''));
         const mainField = q.type === 'menjodohkan' ? 'premise' : (q.type === 'bs' ? 'statement' : 'question');
 
-        return '<div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100">' +
+        return '<div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">' +
             '<div class="flex items-center gap-2">' +
               '<span class="px-2.5 py-0.5 rounded bg-slate-900 text-amber-400 text-xs font-extrabold">No. ' + (idx + 1) + '</span>' +
               '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-bold">' + typeNames[q.type] + '</span>' +
               '<span class="text-xs text-slate-500">Level: <b>' + (q.level || 'C2') + '</b> • Skor: <b>' + q.skor + '</b></span>' +
             '</div>' +
-            '<input type="text" value="' + escapeHtml(q.indikator || '') + '" onchange="updateQuestionField(' + idx + ', \'indikator\', this.value)" placeholder="Indikator Soal..." class="text-xs border border-slate-200 rounded px-2 py-1 w-full sm:w-80" />' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" onclick="toggleRtlQuestion(' + idx + ')" class="px-2 py-1 rounded border text-[11px] font-bold ' + (q.isRtl ? 'bg-emerald-600 text-white' : 'bg-slate-50 text-slate-600') + '">Arab (RTL)</button>' +
+              '<input type="text" value="' + escapeHtml(q.indikator || '') + '" onchange="updateQuestionField(' + idx + ', \'indikator\', this.value)" placeholder="Indikator Soal..." class="text-xs border border-slate-200 rounded px-2 py-1 w-56 sm:w-72" />' +
+            '</div>' +
           '</div>' +
-          '<textarea rows="2" onchange="updateQuestionField(' + idx + ', \'' + mainField + '\', this.value)" class="w-full rounded-lg border border-slate-300 p-2 text-xs sm:text-sm">' + escapeHtml(mainText) + '</textarea>' +
+
+          '<!-- BILAH AKSI STIMULUS & GAMBAR PER SOAL -->' +
+          '<div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2 rounded-lg border border-slate-200 text-[11px]">' +
+            '<select id="stimType_' + idx + '" class="rounded border border-slate-300 px-2 py-1 bg-white">' +
+              '<option value="Wacana Informatif / Konteks Lokal">Wacana Informatif</option>' +
+              '<option value="Studi Kasus / Permasalahan Sehari-hari">Studi Kasus</option>' +
+              '<option value="Teks Narasi / Cerita / Dialog">Narasi / Dialog</option>' +
+              '<option value="Tabel Data / Hasil Pengamatan">Tabel Data</option>' +
+            '</select>' +
+            '<button type="button" id="btnStim_' + idx + '" onclick="generateStimulusForQuestion(' + idx + ')" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">📝 Buat Stimulus (AI)</button>' +
+            '<span class="text-slate-300">|</span>' +
+            '<select id="visMode_' + idx + '" class="rounded border border-slate-300 px-2 py-1 bg-white">' +
+              '<option value="diagram">Diagram / Grafik Presisi</option>' +
+              '<option value="ilustrasi">Ilustrasi Situasi / Cerita</option>' +
+            '</select>' +
+            '<button type="button" id="btnVis_' + idx + '" onclick="generateVisualForQuestion(' + idx + ')" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold">🖼️ Buat Gambar (AI)</button>' +
+            '<label class="px-2.5 py-1 rounded bg-white border border-slate-300 hover:bg-slate-100 font-semibold cursor-pointer">📁 Upload Gambar<input type="file" accept="image/*" onchange="uploadManualImageForQuestion(' + idx + ', event)" class="hidden" /></label>' +
+          '</div>' +
+
+          stimulusBoxHtml +
+          imageBoxHtml +
+
+          '<textarea rows="2" dir="' + (q.isRtl ? 'rtl' : 'ltr') + '" onchange="updateQuestionField(' + idx + ', \'' + mainField + '\', this.value)" class="w-full rounded-lg border border-slate-300 p-2 text-xs sm:text-sm">' + escapeHtml(mainText) + '</textarea>' +
           detailHtml +
         '</div>';
       }).join('');
@@ -943,41 +1519,69 @@
       saveLocal();
     }
 
+    // =========================================================================
+    // RENDER 7 DOKUMEN ADMINISTRASI DI HALAMAN PRATINJAU & CETAK
+    // =========================================================================
     function selectDocTab(tab) {
       appState.activeDocTab = tab;
-      ['kisi', 'kartu', 'telaah', 'naskah', 'kunci'].forEach(t => {
+      ['kisi', 'kartu', 'telaah', 'naskah', 'kunci', 'ljs', 'analisis'].forEach(t => {
         const el = document.getElementById('tabDoc_' + t);
-        el.className = (t === tab)
-          ? 'px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold'
-          : 'px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold';
+        if (el) {
+          el.className = (t === tab)
+            ? 'px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold'
+            : 'px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold';
+        }
       });
       renderDocumentPreview();
     }
 
     function getKopHtml() {
-      return '<table class="kop-table" style="border-bottom: 3px double #000; margin-bottom: 12px;">' +
-        '<tr><td style="text-align:center;">' +
-          '<div style="font-size:11pt; font-weight:bold;">YAYASAN PENDIDIKAN ISLAM SUNAN AMPEL</div>' +
-          '<div style="font-size:14pt; font-weight:bold; letter-spacing:0.5px;">SMP SUNAN AMPEL PONCOKUSUMO</div>' +
-          '<div style="font-size:9.5pt; font-weight:bold;">STATUS: TERAKREDITASI "A" | NPSN: 20517562</div>' +
-          '<div style="font-size:9pt; font-style:italic;">Jl. Subandi No. 59, Wonomulyo, Kec. Poncokusumo, Kab. Malang | Website: essapo.sch.id</div>' +
-        '</td></tr></table>';
+      const f = formatSettings;
+      return '<table class="kop-table" style="border-bottom: 3px double #000; margin-bottom: 10px;">' +
+        '<tr>' +
+          (f.logoUrl ? '<td style="width:65px; text-align:center;"><img src="' + escapeHtml(f.logoUrl) + '" style="height:56px; object-fit:contain;" /></td>' : '') +
+          '<td style="text-align:center;">' +
+            '<div style="font-size:10.5pt; font-weight:bold;">' + escapeHtml(f.kopYayasan) + '</div>' +
+            '<div style="font-size:13.5pt; font-weight:bold; letter-spacing:0.5px;">' + escapeHtml(f.kopSekolah) + '</div>' +
+            '<div style="font-size:9pt; font-weight:bold;">' + escapeHtml(f.kopSub) + '</div>' +
+            '<div style="font-size:8.5pt; font-style:italic;">' + escapeHtml(f.kopAlamat) + '</div>' +
+          '</td>' +
+        '</tr></table>';
     }
 
     function getTtdHtml() {
       const m = appState.meta;
-      return '<table class="ttd-table" style="margin-top:24px;">' +
+      const f = formatSettings;
+      const kepsek = escapeHtml(m.kepsek || f.kepsekNama || '....................................................');
+      const kepsekNip = escapeHtml(f.kepsekNip || '-');
+      const guru = escapeHtml(m.guru || '....................................................');
+      const guruNip = escapeHtml(m.nipGuru || '-');
+
+      if (f.ttdFormat === '3kolom') {
+        return '<table class="ttd-table" style="margin-top:20px;">' +
+          '<tr>' +
+            '<td style="width:33%;">Mengetahui,<br>Kepala Sekolah<br><br><br><br><b>' + kepsek + '</b><br>NIP. ' + kepsekNip + '</td>' +
+            '<td style="width:33%;">Menyetujui,<br>Waka Kurikulum<br><br><br><br><b>' + escapeHtml(f.wakaNama || '-') + '</b><br>NIP. ' + escapeHtml(f.wakaNip || '-') + '</td>' +
+            '<td style="width:34%;">Poncokusumo, .................... 2026<br>Guru Mata Pelajaran<br><br><br><br><b>' + guru + '</b><br>NIY/NIP. ' + guruNip + '</td>' +
+          '</tr></table>';
+      }
+      return '<table class="ttd-table" style="margin-top:20px;">' +
         '<tr>' +
-          '<td style="width:50%;">Mengetahui,<br>Kepala SMP Sunan Ampel Poncokusumo<br><br><br><br><b>' + escapeHtml(m.kepsek || '....................................................') + '</b></td>' +
-          '<td style="width:50%;">Poncokusumo, ........................ 2026<br>Guru Mata Pelajaran<br><br><br><br><b>' + escapeHtml(m.guru || '....................................................') + '</b><br>NIY/NIP. ' + escapeHtml(m.nipGuru || '....................................') + '</td>' +
+          '<td style="width:50%;">Mengetahui,<br>Kepala ' + escapeHtml(f.kopSekolah) + '<br><br><br><br><b>' + kepsek + '</b><br>NIP. ' + kepsekNip + '</td>' +
+          '<td style="width:50%;">Poncokusumo, ........................ 2026<br>Guru Mata Pelajaran<br><br><br><br><b>' + guru + '</b><br>NIY/NIP. ' + guruNip + '</td>' +
         '</tr></table>';
     }
 
     function renderDocumentPreview() {
       const area = document.getElementById('documentPreviewArea');
+      area.className = 'paper-sheet ' + (formatSettings.paperSize === 'F4' ? 'paper-f4' : 'paper-a4');
+      area.style.fontFamily = formatSettings.fontFamily + ', serif';
+
       const m = appState.meta;
-      const qs = appState.questions;
+      const qs = getActiveQuestionsForDocs();
       const tab = appState.activeDocTab;
+      const letters = (formatSettings.optionStyle === 'LOWER') ? ['a', 'b', 'c', 'd'] : ['A', 'B', 'C', 'D'];
+      const fmtAns = (s) => (formatSettings.optionStyle === 'LOWER') ? String(s).toLowerCase() : String(s).toUpperCase();
       const typeLabel = { pg: 'Pilihan Ganda', pgk: 'PG Kompleks', menjodohkan: 'Menjodohkan', bs: 'Benar/Salah', uraian: 'Uraian' };
 
       if (qs.length === 0) {
@@ -986,23 +1590,39 @@
       }
 
       if (tab === 'kisi') {
+        const keyCounts = { A: 0, B: 0, C: 0, D: 0 };
+        let lots = 0, mots = 0, hots = 0;
+        qs.forEach(q => {
+          if (q.type === 'pg' && keyCounts.hasOwnProperty(q.answer)) keyCounts[q.answer]++;
+          const lvl = String(q.level || 'C2').toUpperCase();
+          if (lvl === 'C1' || lvl === 'C2') lots++;
+          else if (lvl === 'C3') mots++;
+          else hots++;
+        });
+        const totQ = qs.length || 1;
+
         area.innerHTML = getKopHtml() +
           '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">KISI-KISI PENULISAN SOAL ' + escapeHtml(m.jenis) + '<br>TAHUN PELAJARAN ' + escapeHtml(m.tahunAjaran) + '</div>' +
-          '<table class="meta-table" style="margin-bottom:12px;">' +
+          '<table class="meta-table" style="margin-bottom:10px;">' +
             '<tr><td><b>Mata Pelajaran</b></td><td>: ' + escapeHtml(m.mapel) + '</td><td><b>Kelas / Semester</b></td><td>: ' + escapeHtml(m.kelas) + ' / ' + escapeHtml(m.semester) + '</td></tr>' +
             '<tr><td><b>Kelompok Mapel</b></td><td>: ' + escapeHtml(m.kelompok) + '</td><td><b>Jumlah Soal / Waktu</b></td><td>: ' + qs.length + ' Butir / ' + escapeHtml(m.waktu) + '</td></tr>' +
           '</table>' +
-          '<table><thead><tr><th style="width:30px;">No</th><th>CP / Tujuan Pembelajaran</th><th>Materi</th><th>Indikator Soal</th><th style="width:45px;">Level</th><th style="width:80px;">Bentuk</th><th style="width:45px;">No. Soal</th></tr></thead><tbody>' +
+          '<table><thead><tr><th style="width:28px;">No</th><th>CP / Tujuan Pembelajaran</th><th>Materi</th><th>Indikator Soal</th><th style="width:42px;">Level</th><th style="width:78px;">Bentuk</th><th style="width:42px;">No. Soal</th></tr></thead><tbody>' +
           qs.map((q, i) => '<tr><td style="text-align:center;">' + (i + 1) + '</td><td>' + escapeHtml(q.tp || m.tp || '-') + '</td><td>' + escapeHtml(q.materi || m.materi || '-') + '</td><td>' + escapeHtml(q.indikator || '-') + '</td><td style="text-align:center;">' + escapeHtml(q.level || 'C2') + '</td><td style="text-align:center;">' + typeLabel[q.type] + '</td><td style="text-align:center;">' + (i + 1) + '</td></tr>').join('') +
-          '</tbody></table>' + getTtdHtml();
+          '</tbody></table>' +
+          '<table style="margin-top:10px; font-size:9.5pt;">' +
+            '<tr><td style="width:32%; font-weight:bold; background:#F8FAFC;">Validasi Sebaran Kunci PG</td><td>Kunci A: <b>' + keyCounts.A + '</b> | Kunci B: <b>' + keyCounts.B + '</b> | Kunci C: <b>' + keyCounts.C + '</b> | Kunci D: <b>' + keyCounts.D + '</b></td></tr>' +
+            '<tr><td style="font-weight:bold; background:#F8FAFC;">Validasi Proporsi Kognitif</td><td>LOTS (C1-C2): <b>' + lots + ' (' + Math.round(lots / totQ * 100) + '%)</b> | MOTS (C3): <b>' + mots + ' (' + Math.round(mots / totQ * 100) + '%)</b> | HOTS (C4-C6): <b>' + hots + ' (' + Math.round(hots / totQ * 100) + '%)</b></td></tr>' +
+          '</table>' + getTtdHtml();
       } else if (tab === 'kartu') {
         area.innerHTML = getKopHtml() +
-          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:12px;">KARTU SOAL ' + escapeHtml(m.jenis) + ' — ' + escapeHtml(m.mapel).toUpperCase() + ' (KELAS ' + escapeHtml(m.kelas) + ')</div>' +
-          qs.map((q, i) => '<table style="margin-bottom:10px; font-size:10pt;">' +
+          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">KARTU SOAL ' + escapeHtml(m.jenis) + ' — ' + escapeHtml(m.mapel).toUpperCase() + ' (KELAS ' + escapeHtml(m.kelas) + ')</div>' +
+          qs.map((q, i) => '<table style="margin-bottom:8px; font-size:9.5pt;">' +
             '<tr><td style="width:55%;"><b>No. Soal: ' + (i + 1) + '</b> (' + typeLabel[q.type] + ')</td><td><b>Level:</b> ' + escapeHtml(q.level || 'C2') + ' | <b>Skor:</b> ' + q.skor + '</td></tr>' +
             '<tr><td><b>TP:</b> ' + escapeHtml(q.tp || '-') + '</td><td><b>Materi:</b> ' + escapeHtml(q.materi || '-') + '</td></tr>' +
             '<tr><td colspan="2"><b>Indikator:</b> ' + escapeHtml(q.indikator || '-') + '</td></tr>' +
-            '<tr><td><b>Rumusan Soal:</b><br>' + escapeHtml(q.question || q.premise || q.statement || '') + '</td><td><b>Kunci / Pedoman:</b><br>' + escapeHtml(q.type === 'pgk' ? (q.answers || []).join(', ') : (q.match || q.answer || q.rubric || '-')) + '</td></tr>' +
+            '<tr><td><b>Rumusan Soal:</b><br>' + (q.stimulus ? '<i>[Stimulus]: ' + escapeHtml(q.stimulus) + '</i><br>' : '') + escapeHtml(q.question || q.premise || q.statement || '') + '</td>' +
+            '<td><b>Kunci / Pedoman:</b><br>' + escapeHtml(q.type === 'pgk' ? (q.answers || []).map(fmtAns).join(', ') : (q.type === 'pg' ? fmtAns(q.answer) : (q.match || q.answer || q.rubric || '-'))) + '</td></tr>' +
           '</table>').join('');
       } else if (tab === 'telaah') {
         const items = [
@@ -1012,21 +1632,21 @@
           'Pokok soal (stem) jelas dan tidak menimbulkan penafsiran ganda.',
           'Pilihan jawaban homogen, logis, dan pengecoh berfungsi baik.',
           'Pokok soal tidak memberi petunjuk ke arah kunci jawaban.',
+          'Gambar/tabel/stimulus berfungsi dan relevan dengan pertanyaan.',
           'Menggunakan bahasa Indonesia baku sesuai kaidah EYD V.',
           'Bebas dari unsur SARA, pornografi, kekerasan, maupun bias gender.'
         ];
         area.innerHTML = getKopHtml() +
           '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">LEMBAR TELAAH SOAL (ANALISIS KUALITATIF)</div>' +
-          '<table class="meta-table" style="margin-bottom:12px;">' +
+          '<table class="meta-table" style="margin-bottom:10px;">' +
             '<tr><td><b>Mata Pelajaran</b></td><td>: ' + escapeHtml(m.mapel) + '</td><td><b>Kelas / Semester</b></td><td>: ' + escapeHtml(m.kelas) + ' / ' + escapeHtml(m.semester) + '</td></tr>' +
-            '<tr><td><b>Guru Penyusun</b></td><td>: ' + escapeHtml(m.guru) + '</td><td><b>Penelaah</b></td><td>: ' + escapeHtml(m.penelaah || 'Tim MGMP / Kurikulum') + '</td></tr>' +
+            '<tr><td><b>Guru Penyusun</b></td><td>: ' + escapeHtml(m.guru) + '</td><td><b>Penelaah</b></td><td>: ' + escapeHtml(m.penelaah || formatSettings.wakaNama) + '</td></tr>' +
           '</table>' +
-          '<table><thead><tr><th style="width:35px;">No</th><th>Aspek yang Ditelaah</th><th style="width:65px;">Ya</th><th style="width:65px;">Tidak</th><th>Catatan</th></tr></thead><tbody>' +
+          '<table><thead><tr><th style="width:35px;">No</th><th>Aspek yang Ditelaah</th><th style="width:55px;">Ya</th><th style="width:55px;">Tidak</th><th>Catatan</th></tr></thead><tbody>' +
           items.map((txt, idx) => '<tr><td style="text-align:center;">' + (idx + 1) + '</td><td>' + txt + '</td><td style="text-align:center;">✓</td><td style="text-align:center;">-</td><td>Memenuhi syarat</td></tr>').join('') +
           '</tbody></table>' + getTtdHtml();
       } else if (tab === 'naskah') {
         const indexed = qs.map((q, i) => Object.assign({}, q, { no: i + 1 }));
-        const letters = ['A', 'B', 'C', 'D'];
         const abc = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
         const pg = indexed.filter(q => q.type === 'pg');
         const pgk = indexed.filter(q => q.type === 'pgk');
@@ -1034,24 +1654,43 @@
         const bs = indexed.filter(q => q.type === 'bs');
         const uraian = indexed.filter(q => q.type === 'uraian');
 
+        function renderStimAndImgHtml(q) {
+          let h = '';
+          if (q.stimulus) {
+            const rEnd = Number(q.stimulusRangeTo) || 0;
+            const head = (rEnd > q.no)
+              ? 'Bacalah stimulus berikut untuk menjawab soal nomor ' + q.no + ' sampai ' + rEnd + '!'
+              : 'Perhatikan stimulus berikut untuk menjawab soal nomor ' + q.no + '!';
+            h += '<div style="border:1px solid #475569; background:#F8FAFC; padding:6px 8px; margin:6px 0; font-size:9.5pt;"><b>' + head + '</b><br>' + escapeHtml(q.stimulus).replace(/\n/g, '<br>') + '</div>';
+          }
+          if (q.imageDataUrl) {
+            h += '<div style="margin:6px 0;"><img src="' + q.imageDataUrl + '" style="max-height:170px; border:1px solid #CBD5E1;" />' +
+              (q.imageCaption ? '<div style="font-size:8.5pt; font-style:italic;">Gambar Soal No. ' + q.no + ': ' + escapeHtml(q.imageCaption) + '</div>' : '') + '</div>';
+          }
+          return h;
+        }
+
         let html = getKopHtml() +
-          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">NASKAH SOAL ' + escapeHtml(m.jenis) + ' — TAHUN PELAJARAN ' + escapeHtml(m.tahunAjaran) + '</div>' +
-          '<table class="meta-table" style="margin-bottom:10px;">' +
+          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:8px;">NASKAH SOAL ' + escapeHtml(m.jenis) + ' (PAKET ' + paketMode + ') — TAHUN PELAJARAN ' + escapeHtml(m.tahunAjaran) + '</div>' +
+          '<table class="meta-table" style="margin-bottom:8px;">' +
             '<tr><td><b>Mata Pelajaran</b></td><td>: ' + escapeHtml(m.mapel) + '</td><td><b>Hari / Tanggal</b></td><td>: ..............................</td></tr>' +
             '<tr><td><b>Kelas / Semester</b></td><td>: ' + escapeHtml(m.kelas) + ' / ' + escapeHtml(m.semester) + '</td><td><b>Alokasi Waktu</b></td><td>: ' + escapeHtml(m.waktu) + '</td></tr>' +
-          '</table>';
+          '</table>' +
+          '<div style="font-size:9pt; font-style:italic; margin-bottom:8px;"><b>PETUNJUK UMUM:</b> ' + escapeHtml(formatSettings.petunjukUmum) + '</div>';
 
         if (pg.length) {
           html += '<p style="font-weight:bold; margin:8px 0 4px;">A. PILIHAN GANDA</p>';
           pg.forEach(q => {
-            html += '<div style="margin-bottom:6px;"><div>' + q.no + '. ' + escapeHtml(q.question) + '</div>' +
+            html += renderStimAndImgHtml(q) +
+              '<div style="margin-bottom:6px;" dir="' + (q.isRtl ? 'rtl' : 'ltr') + '"><div>' + q.no + '. ' + escapeHtml(q.question) + '</div>' +
               (q.options || []).map((o, i) => '<div style="padding-left:18px;">' + letters[i] + '. ' + escapeHtml(o) + '</div>').join('') + '</div>';
           });
         }
         if (pgk.length) {
           html += '<p style="font-weight:bold; margin:10px 0 4px;">B. PILIHAN GANDA KOMPLEKS (Pilih lebih dari satu jawaban benar)</p>';
           pgk.forEach(q => {
-            html += '<div style="margin-bottom:6px;"><div>' + q.no + '. ' + escapeHtml(q.question) + '</div>' +
+            html += renderStimAndImgHtml(q) +
+              '<div style="margin-bottom:6px;"><div>' + q.no + '. ' + escapeHtml(q.question) + '</div>' +
               (q.options || []).map((o, i) => '<div style="padding-left:18px;">[ ] ' + letters[i] + '. ' + escapeHtml(o) + '</div>').join('') + '</div>';
           });
         }
@@ -1070,26 +1709,94 @@
         }
         if (uraian.length) {
           html += '<p style="font-weight:bold; margin:10px 0 4px;">E. URAIAN</p>';
-          uraian.forEach(q => { html += '<div style="margin-bottom:8px;">' + q.no + '. ' + escapeHtml(q.question) + '</div>'; });
+          uraian.forEach(q => {
+            html += renderStimAndImgHtml(q) + '<div style="margin-bottom:8px;" dir="' + (q.isRtl ? 'rtl' : 'ltr') + '">' + q.no + '. ' + escapeHtml(q.question) + '</div>';
+          });
         }
         area.innerHTML = html;
       } else if (tab === 'kunci') {
         const totalSkor = qs.reduce((a, b) => a + (Number(b.skor) || 0), 0);
         area.innerHTML = getKopHtml() +
-          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">KUNCI JAWABAN &amp; PEDOMAN PENSKORAN<br>' + escapeHtml(m.mapel).toUpperCase() + ' — KELAS ' + escapeHtml(m.kelas) + '</div>' +
+          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">KUNCI JAWABAN &amp; PEDOMAN PENSKORAN (PAKET ' + paketMode + ')<br>' + escapeHtml(m.mapel).toUpperCase() + ' — KELAS ' + escapeHtml(m.kelas) + '</div>' +
           '<table><thead><tr><th style="width:50px;">No</th><th style="width:110px;">Bentuk</th><th>Kunci Jawaban / Pedoman Penskoran</th><th style="width:65px;">Skor</th></tr></thead><tbody>' +
-          qs.map((q, i) => '<tr><td style="text-align:center;">' + (i + 1) + '</td><td style="text-align:center;">' + typeLabel[q.type] + '</td><td>' + escapeHtml(q.type === 'pgk' ? (q.answers || []).join(', ') : (q.match || q.answer || q.rubric || '-')) + '</td><td style="text-align:center;">' + q.skor + '</td></tr>').join('') +
+          qs.map((q, i) => '<tr><td style="text-align:center;">' + (i + 1) + '</td><td style="text-align:center;">' + typeLabel[q.type] + '</td><td>' + escapeHtml(q.type === 'pgk' ? (q.answers || []).map(fmtAns).join(', ') : (q.type === 'pg' ? fmtAns(q.answer) : (q.match || q.answer || q.rubric || '-'))) + '</td><td style="text-align:center;">' + q.skor + '</td></tr>').join('') +
           '<tr><td colspan="3" style="text-align:right; font-weight:bold;">TOTAL SKOR MAKSIMAL</td><td style="text-align:center; font-weight:bold;">' + totalSkor + '</td></tr>' +
           '</tbody></table>' +
           '<p style="margin-top:10px; font-weight:bold;">Nilai Akhir = (Skor Perolehan ÷ ' + totalSkor + ') × 100</p>' + getTtdHtml();
+      } else if (tab === 'ljs') {
+        const indexed = qs.map((q, i) => Object.assign({}, q, { no: i + 1 }));
+        const optBox = (formatSettings.optionStyle === 'LOWER') ? '[a] &nbsp; [b] &nbsp; [c] &nbsp; [d]' : '[A] &nbsp; [B] &nbsp; [C] &nbsp; [D]';
+        const pg = indexed.filter(q => q.type === 'pg');
+        const pgk = indexed.filter(q => q.type === 'pgk');
+        const match = indexed.filter(q => q.type === 'menjodohkan');
+        const bs = indexed.filter(q => q.type === 'bs');
+        const uraian = indexed.filter(q => q.type === 'uraian');
+
+        let html = getKopHtml() +
+          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:8px;">LEMBAR JAWABAN SISWA (LJS) — ' + escapeHtml(m.jenis) + ' (PAKET ' + paketMode + ')</div>' +
+          '<table class="meta-table" style="margin-bottom:10px;">' +
+            '<tr><td><b>Nama Siswa</b></td><td>: ....................................................</td><td><b>Mata Pelajaran</b></td><td>: ' + escapeHtml(m.mapel) + '</td></tr>' +
+            '<tr><td><b>No. Peserta / NIS</b></td><td>: ....................................................</td><td><b>Kelas / Tanggal</b></td><td>: ' + escapeHtml(m.kelas) + ' / ........................</td></tr>' +
+          '</table>';
+
+        if (pg.length) {
+          const half = Math.ceil(pg.length / 2);
+          html += '<p style="font-weight:bold; font-size:10pt; margin:6px 0 4px;">A. PILIHAN GANDA (Silanglah [X] huruf jawaban yang paling tepat)</p><table><tbody>';
+          for (let i = 0; i < half; i++) {
+            const q1 = pg[i], q2 = pg[i + half];
+            html += '<tr><td style="width:45px; text-align:center; font-weight:bold;">' + q1.no + '.</td><td>' + optBox + '</td>' +
+              '<td style="width:45px; text-align:center; font-weight:bold;">' + (q2 ? q2.no + '.' : '') + '</td><td>' + (q2 ? optBox : '') + '</td></tr>';
+          }
+          html += '</tbody></table>';
+        }
+        if (pgk.length) {
+          html += '<p style="font-weight:bold; font-size:10pt; margin:8px 0 4px;">B. PILIHAN GANDA KOMPLEKS (Centang [✓] lebih dari satu jawaban)</p><table><tbody>' +
+            pgk.map(q => '<tr><td style="width:60px; text-align:center; font-weight:bold;">No. ' + q.no + '</td><td>' + optBox + '</td></tr>').join('') + '</tbody></table>';
+        }
+        if (match.length) {
+          html += '<p style="font-weight:bold; font-size:10pt; margin:8px 0 4px;">C. MENJODOHKAN (Isi huruf pasangan Kolom B)</p><table><tbody>' +
+            match.map(q => '<tr><td style="width:60px; text-align:center; font-weight:bold;">No. ' + q.no + '</td><td>Jawaban: ( ............ )</td></tr>').join('') + '</tbody></table>';
+        }
+        if (bs.length) {
+          html += '<p style="font-weight:bold; font-size:10pt; margin:8px 0 4px;">D. PERNYATAAN BENAR / SALAH</p><table><thead><tr><th style="width:60px;">No</th><th>Benar (B)</th><th>Salah (S)</th></tr></thead><tbody>' +
+            bs.map(q => '<tr><td style="text-align:center; font-weight:bold;">' + q.no + '</td><td style="text-align:center;">[ &nbsp; ]</td><td style="text-align:center;">[ &nbsp; ]</td></tr>').join('') + '</tbody></table>';
+        }
+        if (uraian.length) {
+          html += '<p style="font-weight:bold; font-size:10pt; margin:8px 0 4px;">E. URAIAN</p>';
+          uraian.forEach(q => {
+            html += '<div style="border:1px solid #94A3B8; padding:6px; margin-bottom:6px; min-height:54px;"><b>Jawaban No. ' + q.no + ':</b></div>';
+          });
+        }
+        area.innerHTML = html;
+      } else if (tab === 'analisis') {
+        const maxCols = Math.min(qs.length, 20);
+        let th1 = '<th rowspan="2" style="width:28px;">No</th><th rowspan="2">Nama Peserta Didik</th>';
+        let th2 = '';
+        for (let i = 0; i < maxCols; i++) {
+          th1 += '<th>' + (i + 1) + '</th>';
+          th2 += '<th style="font-size:8pt;">' + (qs[i].skor || 0) + '</th>';
+        }
+        th1 += '<th rowspan="2">Skor</th><th rowspan="2">Nilai</th><th rowspan="2">Tuntas</th>';
+
+        let rowsHtml = '';
+        for (let r = 1; r <= 12; r++) {
+          rowsHtml += '<tr><td style="text-align:center;">' + r + '</td><td></td>' + '<td></td>'.repeat(maxCols + 3) + '</tr>';
+        }
+
+        area.innerHTML = getKopHtml() +
+          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:8px;">FORMAT ANALISIS BUTIR SOAL &amp; TINDAK LANJUT REMEDIAL / PENGAYAAN<br>' + escapeHtml(m.mapel).toUpperCase() + ' — KELAS ' + escapeHtml(m.kelas) + '</div>' +
+          '<table style="font-size:9pt;"><thead><tr>' + th1 + '</tr><tr>' + th2 + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+          '<p style="font-size:9pt; margin-top:8px;"><b>Catatan Tindak Lanjut:</b> Siswa yang belum tuntas KKTP diberikan pembelajaran remedial pada indikator soal yang belum tercapai; siswa yang tuntas diberikan pengayaan.</p>' +
+          getTtdHtml();
       }
     }
 
+    // =========================================================================
+    // SIMPAN GOOGLE DOCS, BANK SOAL ARSIP & PENGATURAN ADMIN
+    // =========================================================================
     async function saveToCloudGoogleDocs() {
       syncStateFromForm();
-      if (appState.questions.length === 0) {
-        return alert('Silakan generate atau buat soal terlebih dahulu sebelum menyimpan ke Google Docs.');
-      }
+      if (appState.questions.length === 0) return alert('Silakan generate soal terlebih dahulu.');
 
       const btn = document.getElementById('btnSaveDriveTop');
       const oldText = btn.innerHTML;
@@ -1097,20 +1804,21 @@
       btn.innerHTML = '⏳ Menyimpan ke Google Docs...';
 
       try {
+        const exportState = Object.assign({}, appState, { questions: getActiveQuestionsForDocs() });
         const res = await callAppsScriptApi({
           action: 'saveDocs',
-          examState: appState
+          examState: exportState,
+          formatSettings: formatSettings
         });
 
         if (!res || !res.success) throw new Error((res && res.message) ? res.message : 'Gagal menyimpan dokumen.');
 
         document.getElementById('resTitle').textContent = 'Tersimpan di Google Docs!';
-        document.getElementById('resDesc').innerHTML = 'Dokumen <b>' + escapeHtml(res.docName) + '</b> berhasil dibuat dan ditempatkan otomatis ke dalam subfolder mata pelajaran <b>' + escapeHtml(res.folderName) + '</b>.';
+        document.getElementById('resDesc').innerHTML = 'Dokumen <b>' + escapeHtml(res.docName) + '</b> berhasil disimpan ke subfolder mata pelajaran <b>' + escapeHtml(res.folderName) + '</b>.';
         document.getElementById('resLinks').innerHTML =
           '<a href="' + res.docUrl + '" target="_blank" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold">📄 Buka Google Docs Sekarang</a>' +
           '<a href="' + res.folderUrl + '" target="_blank" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">📁 Buka Subfolder Mapel (' + escapeHtml(res.folderName) + ')</a>';
-        document.getElementById('resultModal').classList.remove('hidden');
-        document.getElementById('resultModal').classList.add('flex');
+        openModal('resultModal');
       } catch (err) {
         alert('Perhatian: ' + err.message);
       } finally {
@@ -1120,19 +1828,17 @@
     }
 
     async function openArchiveModal() {
-      const modal = document.getElementById('archiveModal');
+      openModal('archiveModal');
       const content = document.getElementById('archiveContent');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      content.innerHTML = '<p class="text-slate-500">Mengambil data arsip dari Google Drive...</p>';
+      content.innerHTML = '<p class="text-slate-500">Mengambil daftar arsip dari Google Drive...</p>';
 
       try {
         const res = await callAppsScriptApi({ action: 'getArchives' });
-        if (!res || !res.success) throw new Error((res && res.message) ? res.message : 'Gagal mengambil arsip.');
+        if (!res || !res.success) throw new Error(res.message || 'Gagal mengambil arsip.');
 
         let html = '<div class="mb-3"><a href="' + res.rootUrl + '" target="_blank" class="inline-block px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold">📂 Buka Folder Utama Web App di Drive</a></div>';
         if (res.records.length === 0) {
-          html += '<p class="text-slate-500">Belum ada dokumen soal yang disimpan ke Google Docs.</p>';
+          html += '<p class="text-slate-500">Belum ada dokumen soal yang tersimpan.</p>';
         } else {
           html += res.records.map(r =>
             '<div class="p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
@@ -1140,8 +1846,9 @@
                 '<div class="font-bold text-slate-900">[' + escapeHtml(r.jenis) + ' ' + escapeHtml(r.semester) + '] ' + escapeHtml(r.mapel) + ' — Kelas ' + escapeHtml(r.kelas) + '</div>' +
                 '<div class="text-slate-500">Penyusun: ' + escapeHtml(r.guru) + ' • ' + escapeHtml(r.waktu) + '</div>' +
               '</div>' +
-              '<div class="flex gap-1.5">' +
-                '<a href="' + r.folderUrl + '" target="_blank" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold">Folder Mapel</a>' +
+              '<div class="flex flex-wrap gap-1.5">' +
+                (r.jsonFileId ? '<button type="button" onclick="loadArchiveIntoEditor(\'' + escapeHtml(r.jsonFileId) + '\')" class="px-2.5 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold">✏️ Edit Ulang</button>' : '') +
+                '<a href="' + r.folderUrl + '" target="_blank" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold">Folder</a>' +
                 '<a href="' + r.docUrl + '" target="_blank" class="px-2.5 py-1 rounded bg-blue-600 text-white font-bold">Buka Docs</a>' +
               '</div>' +
             '</div>'
@@ -1153,21 +1860,94 @@
       }
     }
 
-    function closeArchiveModal() {
-      document.getElementById('archiveModal').classList.add('hidden');
-      document.getElementById('archiveModal').classList.remove('flex');
+    async function loadArchiveIntoEditor(jsonFileId) {
+      try {
+        const res = await callAppsScriptApi({ action: 'loadArchiveExam', jsonFileId: jsonFileId });
+        if (!res || !res.success) throw new Error(res.message || 'Gagal memuat arsip.');
+        appState = Object.assign(appState, res.examState);
+        syncFormFromState();
+        saveLocal();
+        closeModal('archiveModal');
+        switchStep(2);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function openAdminModal() {
+      const f = formatSettings;
+      document.getElementById('admYayasan').value = f.kopYayasan || '';
+      document.getElementById('admSekolah').value = f.kopSekolah || '';
+      document.getElementById('admSub').value = f.kopSub || '';
+      document.getElementById('admAlamat').value = f.kopAlamat || '';
+      document.getElementById('admLogo').value = f.logoUrl || '';
+      document.getElementById('admKepsekNama').value = f.kepsekNama || '';
+      document.getElementById('admKepsekNip').value = f.kepsekNip || '';
+      document.getElementById('admWakaNama').value = f.wakaNama || '';
+      document.getElementById('admWakaNip').value = f.wakaNip || '';
+      document.getElementById('admPaper').value = f.paperSize || 'A4';
+      document.getElementById('admFont').value = f.fontFamily || 'Times New Roman';
+      document.getElementById('admOptionStyle').value = f.optionStyle || 'UPPER';
+      document.getElementById('admTtdFormat').value = f.ttdFormat || '2kolom';
+      document.getElementById('admPetunjuk').value = f.petunjukUmum || '';
+
+      const enabled = f.enabledDocs || [];
+      document.querySelectorAll('.admDocChk').forEach(chk => {
+        chk.checked = enabled.includes(chk.value);
+      });
+      openModal('adminModal');
+    }
+
+    async function submitAdminSettings() {
+      const pin = document.getElementById('admPinInput').value.trim();
+      if (!pin) return alert('Masukkan PIN Admin terlebih dahulu (default: essapo2026).');
+
+      const enabledDocs = [];
+      document.querySelectorAll('.admDocChk:checked').forEach(chk => enabledDocs.push(chk.value));
+      if (enabledDocs.length === 0) return alert('Pilih minimal satu dokumen kelengkapan.');
+
+      const newSet = {
+        kopYayasan: document.getElementById('admYayasan').value.trim(),
+        kopSekolah: document.getElementById('admSekolah').value.trim(),
+        kopSub: document.getElementById('admSub').value.trim(),
+        kopAlamat: document.getElementById('admAlamat').value.trim(),
+        logoUrl: document.getElementById('admLogo').value.trim(),
+        kepsekNama: document.getElementById('admKepsekNama').value.trim(),
+        kepsekNip: document.getElementById('admKepsekNip').value.trim(),
+        wakaNama: document.getElementById('admWakaNama').value.trim(),
+        wakaNip: document.getElementById('admWakaNip').value.trim(),
+        paperSize: document.getElementById('admPaper').value,
+        fontFamily: document.getElementById('admFont').value,
+        optionStyle: document.getElementById('admOptionStyle').value,
+        ttdFormat: document.getElementById('admTtdFormat').value,
+        petunjukUmum: document.getElementById('admPetunjuk').value.trim(),
+        enabledDocs: enabledDocs
+      };
+
+      const btn = document.getElementById('btnSaveAdmin');
+      btn.disabled = true;
+      btn.textContent = '⏳ Menyimpan...';
+      try {
+        const res = await callAppsScriptApi({ action: 'saveAdminSettings', pin: pin, settings: newSet });
+        if (!res || !res.success) throw new Error(res.message || 'Gagal menyimpan.');
+        formatSettings = Object.assign(formatSettings, res.formatSettings);
+        document.getElementById('inKepsek').value = formatSettings.kepsekNama;
+        applyEnabledDocTabs();
+        closeModal('adminModal');
+        alert(res.message);
+        if (!document.getElementById('step3').classList.contains('hidden')) renderDocumentPreview();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Pengaturan Format ke Server';
+      }
     }
 
     function openApiModal() {
       document.getElementById('inputGasUrl').value = getEndpointUrl().startsWith('https://') ? getEndpointUrl() : '';
       document.getElementById('inputApiKey').value = localStorage.getItem('essapo_gemini_key') || '';
-      document.getElementById('apiModal').classList.remove('hidden');
-      document.getElementById('apiModal').classList.add('flex');
-    }
-
-    function closeApiModal() {
-      document.getElementById('apiModal').classList.add('hidden');
-      document.getElementById('apiModal').classList.remove('flex');
+      openModal('apiModal');
     }
 
     function saveApiKeyLocal() {
@@ -1175,14 +1955,14 @@
       const k = document.getElementById('inputApiKey').value.trim();
       if (u) localStorage.setItem('essapo_gas_url', u);
       localStorage.setItem('essapo_gemini_key', k);
-      closeApiModal();
+      closeModal('apiModal');
       checkBackendStatus();
     }
 
     async function runInitFolders() {
       const btn = document.getElementById('btnInitFolders');
       btn.disabled = true;
-      btn.textContent = '⏳ Membuat 12 subfolder...';
+      btn.textContent = '⏳ Menyinkronkan...';
       try {
         const res = await callAppsScriptApi({ action: 'setupFolders' });
         alert(res.message);
@@ -1190,7 +1970,7 @@
         alert('Gagal: ' + err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = '📁 Buat 12 Subfolder Mapel';
+        btn.textContent = '📁 Sinkronkan 12 Subfolder Mapel';
       }
     }
 
@@ -1199,33 +1979,20 @@
       const blob = new Blob(['<html><head><meta charset="utf-8"></head><body>' + content + '</body></html>'], { type: 'application/msword' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'Administrasi_Soal_' + appState.meta.mapel + '_Kelas_' + appState.meta.kelas + '.doc';
+      a.download = 'Administrasi_Soal_' + appState.meta.mapel + '_Kelas_' + appState.meta.kelas + '_Paket_' + paketMode + '.doc';
       a.click();
     }
 
-    function exportJsonBackup() {
-      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'Backup_Soal_' + appState.meta.mapel + '.json';
-      a.click();
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
     }
 
-    function importJsonBackup(ev) {
-      const file = ev.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          appState = JSON.parse(e.target.result);
-          syncFormFromState();
-          saveLocal();
-          renderEditor();
-        } catch (err) {
-          alert('File JSON tidak valid.');
-        }
-      };
-      reader.readAsText(file);
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
     }
 
     function escapeHtml(str) {
