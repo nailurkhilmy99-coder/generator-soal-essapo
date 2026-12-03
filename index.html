@@ -458,38 +458,61 @@
 
   </main>
 
-  <!-- MODAL PENGATURAN FORMAT ADMIN (DILINDUNGI PIN) -->
+    <!-- MODAL PENGATURAN FORMAT ADMIN (DILINDUNGI PIN) -->
   <div id="adminModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between border-b pb-3">
         <div>
-          <h3 class="font-extrabold text-base text-slate-900">Pengaturan Format Output Dokumen (Admin / Kurikulum)</h3>
-          <p class="text-xs text-slate-500">Perubahan di sini tersimpan di server dan otomatis mengubah format cetak &amp; Google Docs seluruh guru.</p>
+          <h3 class="font-extrabold text-base text-slate-900">Pengaturan Kop Surat 7 Baris &amp; Format Dokumen (Admin)</h3>
+          <p class="text-xs text-slate-500">Perubahan tersimpan di server dan otomatis berlaku pada Pratinjau Cetak, Word, dan Google Docs.</p>
         </div>
         <button type="button" onclick="closeModal('adminModal')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
 
       <div class="flex-1 overflow-y-auto space-y-4 pr-1 text-xs">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- DUA KOLOM LINK LOGO KIRI & KANAN -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-emerald-50/60 border border-emerald-200 p-3 rounded-xl">
           <div>
-            <label class="block font-bold mb-1">Nama Yayasan (Kop Baris 1)</label>
-            <input type="text" id="admYayasan" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+            <label class="block font-bold text-emerald-950 mb-1">Link Gambar Logo NU (Sisi Kiri Kop)</label>
+            <input type="url" id="admLogoNu" placeholder="https://.../logo-nu.png" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white" />
+            <span class="text-[10px] text-slate-500">Tempel tautan langsung gambar logo NU persegi panjang.</span>
           </div>
           <div>
-            <label class="block font-bold mb-1">Nama Sekolah (Kop Baris 2)</label>
-            <input type="text" id="admSekolah" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+            <label class="block font-bold text-slate-900 mb-1">Link Gambar Logo Sekolah (Sisi Kanan Kop)</label>
+            <input type="url" id="admLogoSekolah" placeholder="https://.../logo-sekolah.png" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white" />
+            <span class="text-[10px] text-slate-500">Tempel tautan langsung logo SMP Sunan Ampel.</span>
+          </div>
+        </div>
+
+        <!-- 7 BARIS TEKS KOP SURAT -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold mb-1">Baris 1 Kop</label>
+            <input type="text" id="admKop1" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
           </div>
           <div>
-            <label class="block font-bold mb-1">Akreditasi &amp; NPSN (Kop Baris 3)</label>
-            <input type="text" id="admSub" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+            <label class="block font-bold mb-1">Baris 2 Kop</label>
+            <input type="text" id="admKop2" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
           </div>
           <div>
-            <label class="block font-bold mb-1">Alamat &amp; Website (Kop Baris 4)</label>
-            <input type="text" id="admAlamat" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+            <label class="block font-bold mb-1">Baris 3 Kop (BHPNU)</label>
+            <input type="text" id="admKop3" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Baris 4 Kop (Nama Sekolah)</label>
+            <input type="text" id="admKop4" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Baris 5 Kop (Akreditasi)</label>
+            <input type="text" id="admKop5" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Baris 6 Kop (Alamat Kantor)</label>
+            <input type="text" id="admKop6" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
           </div>
           <div class="sm:col-span-2">
-            <label class="block font-bold mb-1">URL Logo Sekolah (PNG/JPG Online)</label>
-            <input type="url" id="admLogo" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+            <label class="block font-bold mb-1">Baris 7 Kop (Email, Website, NPSN, NSS)</label>
+            <input type="text" id="admKop7" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
           </div>
           <div>
             <label class="block font-bold mb-1">Nama Kepala Sekolah</label>
@@ -646,11 +669,15 @@
     ];
 
     let formatSettings = {
-      kopYayasan: 'YAYASAN PENDIDIKAN ISLAM SUNAN AMPEL',
-      kopSekolah: 'SMP SUNAN AMPEL PONCOKUSUMO',
-      kopSub: 'STATUS: TERAKREDITASI "A" | NPSN: 20517562',
-      kopAlamat: 'Jl. Subandi No. 59, Wonomulyo, Kec. Poncokusumo, Kab. Malang | Website: essapo.sch.id',
-      logoUrl: 'https://i.ibb.co.com/8nyDsRKz/LOGO-RESMI-SMP-SUNAN-AMPEL-NEW.png',
+      kopBaris1: 'PENGURUS CABANG NAHDLATUL ULAMA',
+      kopBaris2: 'LEMBAGA PENDIDIKAN MAARIF NU KABUPATEN MALANG',
+      kopBaris3: 'BHPNU Nomor : AHU-119.AH.01.08 Tahun 2012',
+      kopBaris4: 'SMP SUNAN AMPEL',
+      kopBaris5: '"TERAKREDITASI A"',
+      kopBaris6: 'Kantor : Jl. Subandi 59 Wonomulyo Poncokusumo Kabupaten Malang 65157',
+      kopBaris7: 'Email : mail@essapo.sch.id website : essapo.sch.id NPSN : 20517562 NSS : 202051810004',
+      logoNuUrl: '',
+      logoSekolahUrl: 'https://i.ibb.co.com/8nyDsRKz/LOGO-RESMI-SMP-SUNAN-AMPEL-NEW.png',
       kepsekNama: 'Drs. H. Mulyadi, M.Pd.',
       kepsekNip: '19681120 199403 1 003',
       wakaNama: 'Waka Kurikulum SMP Sunan Ampel',
@@ -662,7 +689,7 @@
       petunjukUmum: '1) Berdoalah sebelum mengerjakan soal. 2) Tulislah identitas diri secara lengkap pada Lembar Jawaban Siswa (LJS). 3) Bacalah setiap petunjuk bagian soal dengan teliti. 4) Periksa kembali pekerjaan Anda sebelum diserahkan kepada pengawas.',
       enabledDocs: ['kisi', 'kartu', 'telaah', 'naskah', 'kunci', 'ljs', 'analisis']
     };
-
+    
     let attachedFiles = []; // { name, mimeType, base64 }
     let lastFocusedInput = null;
     let paketMode = 'A'; // 'A' atau 'B'
@@ -1535,16 +1562,24 @@
       renderDocumentPreview();
     }
 
-    function getKopHtml() {
+        function getKopHtml() {
       const f = formatSettings;
-      return '<table class="kop-table" style="border-bottom: 3px double #000; margin-bottom: 10px;">' +
+      return '<table class="kop-table" style="width:100%; border-bottom: 3px double #000; padding-bottom: 6px; margin-bottom: 10px;">' +
         '<tr>' +
-          (f.logoUrl ? '<td style="width:65px; text-align:center;"><img src="' + escapeHtml(f.logoUrl) + '" style="height:56px; object-fit:contain;" /></td>' : '') +
-          '<td style="text-align:center;">' +
-            '<div style="font-size:10.5pt; font-weight:bold;">' + escapeHtml(f.kopYayasan) + '</div>' +
-            '<div style="font-size:13.5pt; font-weight:bold; letter-spacing:0.5px;">' + escapeHtml(f.kopSekolah) + '</div>' +
-            '<div style="font-size:9pt; font-weight:bold;">' + escapeHtml(f.kopSub) + '</div>' +
-            '<div style="font-size:8.5pt; font-style:italic;">' + escapeHtml(f.kopAlamat) + '</div>' +
+          '<td style="width:94px; text-align:center; vertical-align:middle;">' +
+            (f.logoNuUrl ? '<img src="' + escapeHtml(f.logoNuUrl) + '" style="width:86px; height:auto; max-height:58px; object-fit:contain; display:inline-block;" />' : '') +
+          '</td>' +
+          '<td style="text-align:center; vertical-align:middle; line-height:1.2;">' +
+            '<div style="font-size:10pt; font-weight:bold;">' + escapeHtml(f.kopBaris1) + '</div>' +
+            '<div style="font-size:10.5pt; font-weight:bold;">' + escapeHtml(f.kopBaris2) + '</div>' +
+            '<div style="font-size:8.5pt;">' + escapeHtml(f.kopBaris3) + '</div>' +
+            '<div style="font-size:14.5pt; font-weight:bold; letter-spacing:0.4px; margin:1px 0;">' + escapeHtml(f.kopBaris4) + '</div>' +
+            '<div style="font-size:9.5pt; font-weight:bold;">' + escapeHtml(f.kopBaris5) + '</div>' +
+            '<div style="font-size:8pt; font-style:italic;">' + escapeHtml(f.kopBaris6) + '</div>' +
+            '<div style="font-size:7.5pt; font-style:italic;">' + escapeHtml(f.kopBaris7) + '</div>' +
+          '</td>' +
+          '<td style="width:74px; text-align:center; vertical-align:middle;">' +
+            (f.logoSekolahUrl ? '<img src="' + escapeHtml(f.logoSekolahUrl) + '" style="width:60px; height:60px; object-fit:contain; display:inline-block;" />' : '') +
           '</td>' +
         '</tr></table>';
     }
@@ -1567,9 +1602,87 @@
       }
       return '<table class="ttd-table" style="margin-top:20px;">' +
         '<tr>' +
-          '<td style="width:50%;">Mengetahui,<br>Kepala ' + escapeHtml(f.kopSekolah) + '<br><br><br><br><b>' + kepsek + '</b><br>NIP. ' + kepsekNip + '</td>' +
+          '<td style="width:50%;">Mengetahui,<br>Kepala ' + escapeHtml(f.kopBaris4 || 'SMP SUNAN AMPEL') + '<br><br><br><br><b>' + kepsek + '</b><br>NIP. ' + kepsekNip + '</td>' +
           '<td style="width:50%;">Poncokusumo, ........................ 2026<br>Guru Mata Pelajaran<br><br><br><br><b>' + guru + '</b><br>NIY/NIP. ' + guruNip + '</td>' +
         '</tr></table>';
+    }
+
+    function openAdminModal() {
+      const f = formatSettings;
+      document.getElementById('admLogoNu').value = f.logoNuUrl || '';
+      document.getElementById('admLogoSekolah').value = f.logoSekolahUrl || '';
+      document.getElementById('admKop1').value = f.kopBaris1 || '';
+      document.getElementById('admKop2').value = f.kopBaris2 || '';
+      document.getElementById('admKop3').value = f.kopBaris3 || '';
+      document.getElementById('admKop4').value = f.kopBaris4 || '';
+      document.getElementById('admKop5').value = f.kopBaris5 || '';
+      document.getElementById('admKop6').value = f.kopBaris6 || '';
+      document.getElementById('admKop7').value = f.kopBaris7 || '';
+      document.getElementById('admKepsekNama').value = f.kepsekNama || '';
+      document.getElementById('admKepsekNip').value = f.kepsekNip || '';
+      document.getElementById('admWakaNama').value = f.wakaNama || '';
+      document.getElementById('admWakaNip').value = f.wakaNip || '';
+      document.getElementById('admPaper').value = f.paperSize || 'A4';
+      document.getElementById('admFont').value = f.fontFamily || 'Times New Roman';
+      document.getElementById('admOptionStyle').value = f.optionStyle || 'UPPER';
+      document.getElementById('admTtdFormat').value = f.ttdFormat || '2kolom';
+      document.getElementById('admPetunjuk').value = f.petunjukUmum || '';
+
+      const enabled = f.enabledDocs || [];
+      document.querySelectorAll('.admDocChk').forEach(chk => {
+        chk.checked = enabled.includes(chk.value);
+      });
+      openModal('adminModal');
+    }
+
+    async function submitAdminSettings() {
+      const pin = document.getElementById('admPinInput').value.trim();
+      if (!pin) return alert('Masukkan PIN Admin terlebih dahulu (default: essapo2026).');
+
+      const enabledDocs = [];
+      document.querySelectorAll('.admDocChk:checked').forEach(chk => enabledDocs.push(chk.value));
+      if (enabledDocs.length === 0) return alert('Pilih minimal satu dokumen kelengkapan.');
+
+      const newSet = {
+        logoNuUrl: document.getElementById('admLogoNu').value.trim(),
+        logoSekolahUrl: document.getElementById('admLogoSekolah').value.trim(),
+        kopBaris1: document.getElementById('admKop1').value.trim(),
+        kopBaris2: document.getElementById('admKop2').value.trim(),
+        kopBaris3: document.getElementById('admKop3').value.trim(),
+        kopBaris4: document.getElementById('admKop4').value.trim(),
+        kopBaris5: document.getElementById('admKop5').value.trim(),
+        kopBaris6: document.getElementById('admKop6').value.trim(),
+        kopBaris7: document.getElementById('admKop7').value.trim(),
+        kepsekNama: document.getElementById('admKepsekNama').value.trim(),
+        kepsekNip: document.getElementById('admKepsekNip').value.trim(),
+        wakaNama: document.getElementById('admWakaNama').value.trim(),
+        wakaNip: document.getElementById('admWakaNip').value.trim(),
+        paperSize: document.getElementById('admPaper').value,
+        fontFamily: document.getElementById('admFont').value,
+        optionStyle: document.getElementById('admOptionStyle').value,
+        ttdFormat: document.getElementById('admTtdFormat').value,
+        petunjukUmum: document.getElementById('admPetunjuk').value.trim(),
+        enabledDocs: enabledDocs
+      };
+
+      const btn = document.getElementById('btnSaveAdmin');
+      btn.disabled = true;
+      btn.textContent = '⏳ Menyimpan...';
+      try {
+        const res = await callAppsScriptApi({ action: 'saveAdminSettings', pin: pin, settings: newSet });
+        if (!res || !res.success) throw new Error(res.message || 'Gagal menyimpan.');
+        formatSettings = Object.assign(formatSettings, res.formatSettings);
+        document.getElementById('inKepsek').value = formatSettings.kepsekNama;
+        applyEnabledDocTabs();
+        closeModal('adminModal');
+        alert(res.message);
+        if (!document.getElementById('step3').classList.contains('hidden')) renderDocumentPreview();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Pengaturan Format ke Server';
+      }
     }
 
     function renderDocumentPreview() {
