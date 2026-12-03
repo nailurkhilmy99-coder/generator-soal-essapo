@@ -1384,29 +1384,90 @@
       appState.shuffledColB = arr;
     }
 
-    function togglePaketAB() {
-      if (paketMode === 'A') {
-        const letters = ['A', 'B', 'C', 'D'];
-        paketBQuestions = appState.questions.map(q => {
-          const copy = JSON.parse(JSON.stringify(q));
+        function fisherYatesShuffle(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+      }
+      return copy;
+    }
+
+    function buildPaketBQuestions() {
+      const letters = ['A', 'B', 'C', 'D'];
+      const orderTypes = ['pg', 'pgk', 'menjodohkan', 'bs', 'uraian'];
+      let combined = [];
+
+      orderTypes.forEach(t => {
+        const group = appState.questions
+          .filter(q => q.type === t)
+          .map(q => JSON.parse(JSON.stringify(q)));
+
+        // Acak nomor urut soal di dalam tiap bagian jenis soal
+        const shuffledGroup = fisherYatesShuffle(group);
+
+        // Acak posisi opsi jawaban sekaligus perbarui kunci jawabannya
+        shuffledGroup.forEach(copy => {
+          if (copy.stimulusRangeTo) delete copy.stimulusRangeTo;
+
           if (copy.type === 'pg' && Array.isArray(copy.options) && copy.options.length === 4) {
             const correctIdx = letters.indexOf(String(copy.answer || 'A').toUpperCase());
-            const correctText = copy.options[correctIdx >= 0 ? correctIdx : 0];
-            const shuffled = copy.options.slice().sort(() => Math.random() - 0.5);
-            copy.options = shuffled;
-            copy.answer = letters[shuffled.indexOf(correctText)] || 'A';
+            const paired = copy.options.map((opt, idx) => ({
+              opt,
+              isCorrect: idx === (correctIdx >= 0 ? correctIdx : 0)
+            }));
+            const shuffledPaired = fisherYatesShuffle(paired);
+            copy.options = shuffledPaired.map(p => p.opt);
+            const newIdx = shuffledPaired.findIndex(p => p.isCorrect);
+            copy.answer = letters[newIdx >= 0 ? newIdx : 0];
+          } else if (copy.type === 'pgk' && Array.isArray(copy.options) && copy.options.length === 4) {
+            const oldAnswers = Array.isArray(copy.answers)
+              ? copy.answers.map(a => String(a).toUpperCase().trim())
+              : ['A'];
+            const paired = copy.options.map((opt, idx) => ({
+              opt,
+              isCorrect: oldAnswers.includes(letters[idx])
+            }));
+            const shuffledPaired = fisherYatesShuffle(paired);
+            copy.options = shuffledPaired.map(p => p.opt);
+            copy.answers = shuffledPaired
+              .map((p, idx) => (p.isCorrect ? letters[idx] : null))
+              .filter(Boolean);
           }
-          return copy;
         });
+
+        combined = combined.concat(shuffledGroup);
+      });
+
+      const others = appState.questions
+        .filter(q => !orderTypes.includes(q.type))
+        .map(q => JSON.parse(JSON.stringify(q)));
+      return combined.concat(others);
+    }
+
+    function togglePaketAB() {
+      if (paketMode === 'A') {
+        paketBQuestions = buildPaketBQuestions();
+        prepareShuffledColB();
         paketMode = 'B';
-        document.getElementById('btnPaketMode').textContent = '📄 Paket B (Opsi Acak)';
+        document.getElementById('btnPaketMode').textContent = '🔀 Paket B (Soal & Opsi Acak)';
+        document.getElementById('btnReshuffleB').classList.remove('hidden');
       } else {
         paketMode = 'A';
         document.getElementById('btnPaketMode').textContent = '📄 Paket A (Asli)';
+        document.getElementById('btnReshuffleB').classList.add('hidden');
       }
       renderDocumentPreview();
     }
 
+    function reshufflePaketB() {
+      paketBQuestions = buildPaketBQuestions();
+      prepareShuffledColB();
+      paketMode = 'B';
+      renderDocumentPreview();
+    }
     function getActiveQuestionsForDocs() {
       return (paketMode === 'B' && paketBQuestions.length === appState.questions.length)
         ? paketBQuestions
