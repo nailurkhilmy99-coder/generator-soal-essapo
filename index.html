@@ -1137,7 +1137,9 @@
 
         bar.style.width = '95%';
         pct.textContent = '95%';
-        const rawQuestions = (res.data && res.data.questions) ? res.data.questions : [];
+                const rawQuestions = Array.isArray(res.data)
+          ? res.data
+          : ((res.data && Array.isArray(res.data.questions)) ? res.data.questions : []);
         if (rawQuestions.length === 0) throw new Error('AI mengembalikan daftar soal kosong. Silakan klik Generate lagi.');
 
         const counters = {};
