@@ -56,7 +56,7 @@
             AI Generator Administrasi Soal Ujian
           </h1>
           <p class="text-xs text-amber-300 font-medium">
-            SMP Sunan Ampel Poncokusumo • soal.essapo.sch.id
+            SMP Sunan Ampel Poncokusumo • generatorsoal.essapo.sch.id
           </p>
         </div>
       </div>
@@ -300,7 +300,7 @@
           <div id="uploadedFilesList" class="flex flex-wrap gap-2"></div>
         </div>
 
-        <!-- KOTAK TEKS MANUAL (BISA DIEDIT LANGSUNG ATAU HASIL EKSTRAK WORD) -->
+        <!-- KOTAK TEKS MANUAL -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Capaian Pembelajaran (CP)</label>
@@ -657,7 +657,7 @@
 
   <script>
     // =========================================================================
-    // URL WEB APP GOOGLE APPS SCRIPT (/exec) ANDA
+    // URL WEB APP GOOGLE APPS SCRIPT (/exec) ANDA:
     // =========================================================================
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxuGylTdTtlw3-U4bx_0P3XWzUarhW73tbIfWVlqigbn2kFEjOtx7ML1bVO9NyQR2c-KQ/exec';
 
@@ -944,7 +944,6 @@
           saveLocal();
           renderUploadedBadges(file.name + ' (Teks dimuat)');
         } else {
-          // PDF atau Gambar -> simpan sebagai inlineData multimodal untuk dikirim ke Gemini
           const base64 = await fileToBase64(file);
           attachedFiles.push({
             name: file.name,
@@ -1080,6 +1079,9 @@
       switchStep(2);
     }
 
+    /**
+     * Generate Soal AI dalam 2 Tahap Ringan (Batch 1: PG, Batch 2: Non-PG)
+     */
     async function generateWithAI() {
       const btn = document.getElementById('btnGenerateAI');
       const box = document.getElementById('loadingBox');
@@ -1095,59 +1097,70 @@
         btn.disabled = true;
         box.classList.remove('hidden');
         box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        bar.style.width = '30%';
-        pct.textContent = '30%';
-        lbl.textContent = attachedFiles.length > 0
-          ? 'Membaca file lampiran PDF/Gambar & CP/TP dengan Gemini AI...'
-          : 'Mengirim perangkat CP/TP/Materi ke Gemini AI...';
 
         const ctxNotes = [];
         if (document.getElementById('ctxLiterasi').checked) ctxNotes.push('Sertakan stimulus literasi/numerasi atau studi kasus pada soal HOTS');
         if (document.getElementById('ctxLokal').checked) ctxNotes.push('Gunakan konteks lokal Poncokusumo / Malang / nilai Islami yang relevan');
         if (document.getElementById('ctxEyd').checked) ctxNotes.push('Gunakan bahasa Indonesia baku sesuai kaidah EYD V');
 
-        const rincian = plan.map(p => '- ' + p.type.toUpperCase() + ': ' + p.count + ' butir').join('\n');
-        const prompt = 'Anda adalah guru profesional SMP pembuat soal ujian standar pengawas sekolah di SMP Sunan Ampel Poncokusumo.\n' +
-          'Buatlah paket soal ' + appState.meta.jenis + ' Mata Pelajaran ' + appState.meta.mapel + ' Kelas ' + appState.meta.kelas + ' Semester ' + appState.meta.semester + '.\n' +
-          'CP: ' + (appState.meta.cp || 'Sesuai dokumen lampiran') + '\n' +
-          'TP/ATP: ' + (appState.meta.tp || 'Sesuai dokumen lampiran') + '\n' +
-          'Materi Pokok / Arahan Guru: ' + (appState.meta.materi || 'Sesuai dokumen lampiran') + '\n' +
-          'Proporsi Kognitif: ' + appState.meta.kognitif + '\n' +
-          'Karakteristik Soal: ' + (ctxNotes.join('; ') || 'Standar kurikulum nasional') + '\n' +
-          'Aturan Kualitas: Pastikan panjang keempat opsi PG seimbang, sebaran kunci PG merata (A/B/C/D), dan kata negatif seperti KECUALI/BUKAN ditulis huruf kapital.\n\n' +
-          'Rincian jumlah soal WAJIB PERSIS sesuai daftar berikut:\n' + rincian + '\n\n' +
-          'Kembalikan HANYA objek JSON valid dengan struktur:\n' +
-          '{"questions":[{"type":"pg | pgk | menjodohkan | bs | uraian","tp":"ringkasan TP terkait","materi":"sub materi spesifik","indikator":"indikator soal format ABCD","level":"C1/C2/C3/C4/C5","question":"teks pertanyaan (untuk pg, pgk, uraian)","options":["opsi A","opsi B","opsi C","opsi D"],"answer":"A/B/C/D (untuk pg) atau Benar/Salah (untuk bs)","answers":["A","C"],"premise":"pernyataan kolom A (khusus menjodohkan)","match":"pasangan kolom B (khusus menjodohkan)","statement":"pernyataan (khusus bs)","rubric":"pedoman penskoran rinci (khusus uraian)"}]}';
-
-        bar.style.width = '65%';
-        pct.textContent = '65%';
-        lbl.textContent = 'AI sedang menyusun butir soal, indikator, dan rubrik penskoran (±15-25 detik)...';
-
+        const batch1 = plan.filter(p => p.type === 'pg');
+        const batch2 = plan.filter(p => p.type !== 'pg');
+        const batches = [batch1, batch2].filter(b => b.length > 0);
         const localKey = localStorage.getItem('essapo_gemini_key') || '';
-        const res = await callAppsScriptApi({
-          action: 'generateAI',
-          prompt: prompt,
-          clientApiKey: localKey,
-          attachedFiles: attachedFiles
-        });
+        let rawQuestions = [];
 
-        if (!res || !res.success) {
-          throw new Error((res && res.message) ? res.message : 'Gagal menerima respons dari AI.');
+        for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+          const currentBatch = batches[bIdx];
+          const progressVal = Math.round(((bIdx + 0.4) / batches.length) * 90);
+          bar.style.width = progressVal + '%';
+          pct.textContent = progressVal + '%';
+          lbl.textContent = 'Tahap ' + (bIdx + 1) + '/' + batches.length + ': Menyusun ' +
+            currentBatch.map(x => x.type.toUpperCase() + ' (' + x.count + ')').join(', ') + '...';
+
+          const rincian = currentBatch.map(p => '- ' + p.type.toUpperCase() + ': ' + p.count + ' butir').join('\n');
+          const prompt = 'Anda adalah guru profesional SMP pembuat soal ujian standar pengawas sekolah di SMP Sunan Ampel Poncokusumo.\n' +
+            'Buatlah butir soal ' + appState.meta.jenis + ' Mata Pelajaran ' + appState.meta.mapel + ' Kelas ' + appState.meta.kelas + ' Semester ' + appState.meta.semester + '.\n' +
+            'CP: ' + (appState.meta.cp || 'Sesuai dokumen lampiran') + '\n' +
+            'TP/ATP: ' + (appState.meta.tp || 'Sesuai dokumen lampiran') + '\n' +
+            'Materi Pokok / Arahan Guru: ' + (appState.meta.materi || 'Sesuai dokumen lampiran') + '\n' +
+            'Proporsi Kognitif: ' + appState.meta.kognitif + '\n' +
+            'Karakteristik Soal: ' + (ctxNotes.join('; ') || 'Standar kurikulum nasional') + '\n' +
+            'Aturan Kualitas: Pastikan panjang keempat opsi PG seimbang, sebaran kunci PG merata (A/B/C/D), dan kata negatif seperti KECUALI/BUKAN ditulis huruf kapital.\n\n' +
+            'WAJIB hasilkan jumlah soal PERSIS sesuai daftar berikut (jangan kosong):\n' + rincian + '\n\n' +
+            'Kembalikan HANYA objek JSON valid dengan struktur:\n' +
+            '{"questions":[{"type":"pg | pgk | menjodohkan | bs | uraian","tp":"ringkasan TP terkait","materi":"sub materi spesifik","indikator":"indikator soal format ABCD","level":"C1/C2/C3/C4/C5","question":"teks pertanyaan (untuk pg, pgk, uraian)","options":["opsi A","opsi B","opsi C","opsi D"],"answer":"A/B/C/D (untuk pg) atau Benar/Salah (untuk bs)","answers":["A","C"],"premise":"pernyataan kolom A (khusus menjodohkan)","match":"pasangan kolom B (khusus menjodohkan)","statement":"pernyataan (khusus bs)","rubric":"pedoman penskoran rinci (khusus uraian)"}]}';
+
+          const res = await callAppsScriptApi({
+            action: 'generateAI',
+            prompt: prompt,
+            clientApiKey: localKey,
+            attachedFiles: attachedFiles
+          });
+
+          if (!res || !res.success) {
+            throw new Error((res && res.message) ? res.message : 'Gagal menerima respons pada tahap ' + (bIdx + 1) + '.');
+          }
+
+          const batchItems = Array.isArray(res.data)
+            ? res.data
+            : ((res.data && Array.isArray(res.data.questions)) ? res.data.questions : []);
+
+          if (batchItems.length === 0) {
+            throw new Error('AI mengembalikan daftar kosong pada tahap ' + (bIdx + 1) + '. Silakan klik Generate lagi.');
+          }
+          rawQuestions = rawQuestions.concat(batchItems);
         }
 
-        bar.style.width = '95%';
-        pct.textContent = '95%';
-                const rawQuestions = Array.isArray(res.data)
-          ? res.data
-          : ((res.data && Array.isArray(res.data.questions)) ? res.data.questions : []);
-        if (rawQuestions.length === 0) throw new Error('AI mengembalikan daftar soal kosong. Silakan klik Generate lagi.');
+        bar.style.width = '98%';
+        pct.textContent = '98%';
 
         const counters = {};
         const scoreMap = {};
         plan.forEach(p => { counters[p.type] = 0; scoreMap[p.type] = p.perItemScores; });
 
         appState.questions = rawQuestions.map(q => {
-          const t = q.type;
+          const t = String(q.type || 'pg').toLowerCase().trim();
+          q.type = t;
           const idx = counters[t] || 0;
           counters[t] = idx + 1;
           q.skor = (scoreMap[t] && scoreMap[t][idx]) ? scoreMap[t][idx] : 2;
@@ -1240,7 +1253,6 @@
         const svgCode = (res.data && res.data.svgCode) ? res.data.svgCode : '';
         if (!svgCode.includes('<svg')) throw new Error('Format gambar tidak valid.');
 
-        // Konversi SVG ke PNG DataURL agar kompatibel 100% dengan Google Docs & Cetak
         const pngDataUrl = await svgStringToPngDataUrl(svgCode, 520, 300);
         q.imageDataUrl = pngDataUrl;
         q.imageCaption = (res.data && res.data.caption) ? res.data.caption : '';
@@ -1504,7 +1516,7 @@
           '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">' +
             '<div class="flex items-center gap-2">' +
               '<span class="px-2.5 py-0.5 rounded bg-slate-900 text-amber-400 text-xs font-extrabold">No. ' + (idx + 1) + '</span>' +
-              '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-bold">' + typeNames[q.type] + '</span>' +
+              '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-bold">' + (typeNames[q.type] || q.type) + '</span>' +
               '<span class="text-xs text-slate-500">Level: <b>' + (q.level || 'C2') + '</b> • Skor: <b>' + q.skor + '</b></span>' +
             '</div>' +
             '<div class="flex flex-wrap items-center gap-1.5">' +
@@ -1650,7 +1662,7 @@
             '<tr><td><b>Kelompok Mapel</b></td><td>: ' + escapeHtml(m.kelompok) + '</td><td><b>Jumlah Soal / Waktu</b></td><td>: ' + qs.length + ' Butir / ' + escapeHtml(m.waktu) + '</td></tr>' +
           '</table>' +
           '<table><thead><tr><th style="width:28px;">No</th><th>CP / Tujuan Pembelajaran</th><th>Materi</th><th>Indikator Soal</th><th style="width:42px;">Level</th><th style="width:78px;">Bentuk</th><th style="width:42px;">No. Soal</th></tr></thead><tbody>' +
-          qs.map((q, i) => '<tr><td style="text-align:center;">' + (i + 1) + '</td><td>' + escapeHtml(q.tp || m.tp || '-') + '</td><td>' + escapeHtml(q.materi || m.materi || '-') + '</td><td>' + escapeHtml(q.indikator || '-') + '</td><td style="text-align:center;">' + escapeHtml(q.level || 'C2') + '</td><td style="text-align:center;">' + typeLabel[q.type] + '</td><td style="text-align:center;">' + (i + 1) + '</td></tr>').join('') +
+          qs.map((q, i) => '<tr><td style="text-align:center;">' + (i + 1) + '</td><td>' + escapeHtml(q.tp || m.tp || '-') + '</td><td>' + escapeHtml(q.materi || m.materi || '-') + '</td><td>' + escapeHtml(q.indikator || '-') + '</td><td style="text-align:center;">' + escapeHtml(q.level || 'C2') + '</td><td style="text-align:center;">' + (typeLabel[q.type] || q.type) + '</td><td style="text-align:center;">' + (i + 1) + '</td></tr>').join('') +
           '</tbody></table>' +
           '<table style="margin-top:10px; font-size:9.5pt;">' +
             '<tr><td style="width:32%; font-weight:bold; background:#F8FAFC;">Validasi Sebaran Kunci PG</td><td>Kunci A: <b>' + keyCounts.A + '</b> | Kunci B: <b>' + keyCounts.B + '</b> | Kunci C: <b>' + keyCounts.C + '</b> | Kunci D: <b>' + keyCounts.D + '</b></td></tr>' +
@@ -1660,7 +1672,7 @@
         area.innerHTML = getKopHtml() +
           '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">KARTU SOAL ' + escapeHtml(m.jenis) + ' — ' + escapeHtml(m.mapel).toUpperCase() + ' (KELAS ' + escapeHtml(m.kelas) + ')</div>' +
           qs.map((q, i) => '<table style="margin-bottom:8px; font-size:9.5pt;">' +
-            '<tr><td style="width:55%;"><b>No. Soal: ' + (i + 1) + '</b> (' + typeLabel[q.type] + ')</td><td><b>Level:</b> ' + escapeHtml(q.level || 'C2') + ' | <b>Skor:</b> ' + q.skor + '</td></tr>' +
+            '<tr><td style="width:55%;"><b>No. Soal: ' + (i + 1) + '</b> (' + (typeLabel[q.type] || q.type) + ')</td><td><b>Level:</b> ' + escapeHtml(q.level || 'C2') + ' | <b>Skor:</b> ' + q.skor + '</td></tr>' +
             '<tr><td><b>TP:</b> ' + escapeHtml(q.tp || '-') + '</td><td><b>Materi:</b> ' + escapeHtml(q.materi || '-') + '</td></tr>' +
             '<tr><td colspan="2"><b>Indikator:</b> ' + escapeHtml(q.indikator || '-') + '</td></tr>' +
             '<tr><td><b>Rumusan Soal:</b><br>' + (q.stimulus ? '<i>[Stimulus]: ' + escapeHtml(q.stimulus) + '</i><br>' : '') + escapeHtml(q.question || q.premise || q.statement || '') + '</td>' +
@@ -1761,7 +1773,7 @@
         area.innerHTML = getKopHtml() +
           '<div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">KUNCI JAWABAN &amp; PEDOMAN PENSKORAN (PAKET ' + paketMode + ')<br>' + escapeHtml(m.mapel).toUpperCase() + ' — KELAS ' + escapeHtml(m.kelas) + '</div>' +
           '<table><thead><tr><th style="width:50px;">No</th><th style="width:110px;">Bentuk</th><th>Kunci Jawaban / Pedoman Penskoran</th><th style="width:65px;">Skor</th></tr></thead><tbody>' +
-          qs.map((q, i) => '<tr><td style="text-align:center;">' + (i + 1) + '</td><td style="text-align:center;">' + typeLabel[q.type] + '</td><td>' + escapeHtml(q.type === 'pgk' ? (q.answers || []).map(fmtAns).join(', ') : (q.type === 'pg' ? fmtAns(q.answer) : (q.match || q.answer || q.rubric || '-'))) + '</td><td style="text-align:center;">' + q.skor + '</td></tr>').join('') +
+          qs.map((q, i) => '<tr><td style="text-align:center;">' + (i + 1) + '</td><td style="text-align:center;">' + (typeLabel[q.type] || q.type) + '</td><td>' + escapeHtml(q.type === 'pgk' ? (q.answers || []).map(fmtAns).join(', ') : (q.type === 'pg' ? fmtAns(q.answer) : (q.match || q.answer || q.rubric || '-'))) + '</td><td style="text-align:center;">' + q.skor + '</td></tr>').join('') +
           '<tr><td colspan="3" style="text-align:right; font-weight:bold;">TOTAL SKOR MAKSIMAL</td><td style="text-align:center; font-weight:bold;">' + totalSkor + '</td></tr>' +
           '</tbody></table>' +
           '<p style="margin-top:10px; font-weight:bold;">Nilai Akhir = (Skor Perolehan ÷ ' + totalSkor + ') × 100</p>' + getTtdHtml();
