@@ -458,7 +458,7 @@
 
   </main>
 
-    <!-- MODAL PENGATURAN FORMAT ADMIN (DILINDUNGI PIN) -->
+  <!-- MODAL PENGATURAN FORMAT ADMIN (DILINDUNGI PIN) -->
   <div id="adminModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between border-b pb-3">
@@ -657,7 +657,7 @@
 
   <script>
     // =========================================================================
-    // TEMPELKAN URL WEB APP GOOGLE APPS SCRIPT (/exec) ANDA DI BAWAH INI:
+    // URL WEB APP GOOGLE APPS SCRIPT (/exec) ANDA
     // =========================================================================
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxuGylTdTtlw3-U4bx_0P3XWzUarhW73tbIfWVlqigbn2kFEjOtx7ML1bVO9NyQR2c-KQ/exec';
 
@@ -689,7 +689,7 @@
       petunjukUmum: '1) Berdoalah sebelum mengerjakan soal. 2) Tulislah identitas diri secara lengkap pada Lembar Jawaban Siswa (LJS). 3) Bacalah setiap petunjuk bagian soal dengan teliti. 4) Periksa kembali pekerjaan Anda sebelum diserahkan kepada pengawas.',
       enabledDocs: ['kisi', 'kartu', 'telaah', 'naskah', 'kunci', 'ljs', 'analisis']
     };
-    
+
     let attachedFiles = []; // { name, mimeType, base64 }
     let lastFocusedInput = null;
     let paketMode = 'A'; // 'A' atau 'B'
@@ -1101,6 +1101,11 @@
           ? 'Membaca file lampiran PDF/Gambar & CP/TP dengan Gemini AI...'
           : 'Mengirim perangkat CP/TP/Materi ke Gemini AI...';
 
+        const ctxNotes = [];
+        if (document.getElementById('ctxLiterasi').checked) ctxNotes.push('Sertakan stimulus literasi/numerasi atau studi kasus pada soal HOTS');
+        if (document.getElementById('ctxLokal').checked) ctxNotes.push('Gunakan konteks lokal Poncokusumo / Malang / nilai Islami yang relevan');
+        if (document.getElementById('ctxEyd').checked) ctxNotes.push('Gunakan bahasa Indonesia baku sesuai kaidah EYD V');
+
         const rincian = plan.map(p => '- ' + p.type.toUpperCase() + ': ' + p.count + ' butir').join('\n');
         const prompt = 'Anda adalah guru profesional SMP pembuat soal ujian standar pengawas sekolah di SMP Sunan Ampel Poncokusumo.\n' +
           'Buatlah paket soal ' + appState.meta.jenis + ' Mata Pelajaran ' + appState.meta.mapel + ' Kelas ' + appState.meta.kelas + ' Semester ' + appState.meta.semester + '.\n' +
@@ -1108,6 +1113,7 @@
           'TP/ATP: ' + (appState.meta.tp || 'Sesuai dokumen lampiran') + '\n' +
           'Materi Pokok / Arahan Guru: ' + (appState.meta.materi || 'Sesuai dokumen lampiran') + '\n' +
           'Proporsi Kognitif: ' + appState.meta.kognitif + '\n' +
+          'Karakteristik Soal: ' + (ctxNotes.join('; ') || 'Standar kurikulum nasional') + '\n' +
           'Aturan Kualitas: Pastikan panjang keempat opsi PG seimbang, sebaran kunci PG merata (A/B/C/D), dan kata negatif seperti KECUALI/BUKAN ditulis huruf kapital.\n\n' +
           'Rincian jumlah soal WAJIB PERSIS sesuai daftar berikut:\n' + rincian + '\n\n' +
           'Kembalikan HANYA objek JSON valid dengan struktur:\n' +
@@ -1252,8 +1258,8 @@
         const url = URL.createObjectURL(svgBlob);
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          canvas.width = width * 2; // 2x retina crispness
-          canvas.height = height * 2;
+          canvas.width = Math.round(width * 1.5);
+          canvas.height = Math.round(height * 1.5);
           const ctx = canvas.getContext('2d');
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1366,7 +1372,6 @@
 
     function togglePaketAB() {
       if (paketMode === 'A') {
-        // Buat Paket B dengan mengacak posisi opsi PG & urutan soal per jenis
         const letters = ['A', 'B', 'C', 'D'];
         paketBQuestions = appState.questions.map(q => {
           const copy = JSON.parse(JSON.stringify(q));
@@ -1562,7 +1567,7 @@
       renderDocumentPreview();
     }
 
-        function getKopHtml() {
+    function getKopHtml() {
       const f = formatSettings;
       return '<table class="kop-table" style="width:100%; border-bottom: 3px double #000; padding-bottom: 6px; margin-bottom: 10px;">' +
         '<tr>' +
@@ -1605,84 +1610,6 @@
           '<td style="width:50%;">Mengetahui,<br>Kepala ' + escapeHtml(f.kopBaris4 || 'SMP SUNAN AMPEL') + '<br><br><br><br><b>' + kepsek + '</b><br>NIP. ' + kepsekNip + '</td>' +
           '<td style="width:50%;">Poncokusumo, ........................ 2026<br>Guru Mata Pelajaran<br><br><br><br><b>' + guru + '</b><br>NIY/NIP. ' + guruNip + '</td>' +
         '</tr></table>';
-    }
-
-    function openAdminModal() {
-      const f = formatSettings;
-      document.getElementById('admLogoNu').value = f.logoNuUrl || '';
-      document.getElementById('admLogoSekolah').value = f.logoSekolahUrl || '';
-      document.getElementById('admKop1').value = f.kopBaris1 || '';
-      document.getElementById('admKop2').value = f.kopBaris2 || '';
-      document.getElementById('admKop3').value = f.kopBaris3 || '';
-      document.getElementById('admKop4').value = f.kopBaris4 || '';
-      document.getElementById('admKop5').value = f.kopBaris5 || '';
-      document.getElementById('admKop6').value = f.kopBaris6 || '';
-      document.getElementById('admKop7').value = f.kopBaris7 || '';
-      document.getElementById('admKepsekNama').value = f.kepsekNama || '';
-      document.getElementById('admKepsekNip').value = f.kepsekNip || '';
-      document.getElementById('admWakaNama').value = f.wakaNama || '';
-      document.getElementById('admWakaNip').value = f.wakaNip || '';
-      document.getElementById('admPaper').value = f.paperSize || 'A4';
-      document.getElementById('admFont').value = f.fontFamily || 'Times New Roman';
-      document.getElementById('admOptionStyle').value = f.optionStyle || 'UPPER';
-      document.getElementById('admTtdFormat').value = f.ttdFormat || '2kolom';
-      document.getElementById('admPetunjuk').value = f.petunjukUmum || '';
-
-      const enabled = f.enabledDocs || [];
-      document.querySelectorAll('.admDocChk').forEach(chk => {
-        chk.checked = enabled.includes(chk.value);
-      });
-      openModal('adminModal');
-    }
-
-    async function submitAdminSettings() {
-      const pin = document.getElementById('admPinInput').value.trim();
-      if (!pin) return alert('Masukkan PIN Admin terlebih dahulu (default: essapo2026).');
-
-      const enabledDocs = [];
-      document.querySelectorAll('.admDocChk:checked').forEach(chk => enabledDocs.push(chk.value));
-      if (enabledDocs.length === 0) return alert('Pilih minimal satu dokumen kelengkapan.');
-
-      const newSet = {
-        logoNuUrl: document.getElementById('admLogoNu').value.trim(),
-        logoSekolahUrl: document.getElementById('admLogoSekolah').value.trim(),
-        kopBaris1: document.getElementById('admKop1').value.trim(),
-        kopBaris2: document.getElementById('admKop2').value.trim(),
-        kopBaris3: document.getElementById('admKop3').value.trim(),
-        kopBaris4: document.getElementById('admKop4').value.trim(),
-        kopBaris5: document.getElementById('admKop5').value.trim(),
-        kopBaris6: document.getElementById('admKop6').value.trim(),
-        kopBaris7: document.getElementById('admKop7').value.trim(),
-        kepsekNama: document.getElementById('admKepsekNama').value.trim(),
-        kepsekNip: document.getElementById('admKepsekNip').value.trim(),
-        wakaNama: document.getElementById('admWakaNama').value.trim(),
-        wakaNip: document.getElementById('admWakaNip').value.trim(),
-        paperSize: document.getElementById('admPaper').value,
-        fontFamily: document.getElementById('admFont').value,
-        optionStyle: document.getElementById('admOptionStyle').value,
-        ttdFormat: document.getElementById('admTtdFormat').value,
-        petunjukUmum: document.getElementById('admPetunjuk').value.trim(),
-        enabledDocs: enabledDocs
-      };
-
-      const btn = document.getElementById('btnSaveAdmin');
-      btn.disabled = true;
-      btn.textContent = '⏳ Menyimpan...';
-      try {
-        const res = await callAppsScriptApi({ action: 'saveAdminSettings', pin: pin, settings: newSet });
-        if (!res || !res.success) throw new Error(res.message || 'Gagal menyimpan.');
-        formatSettings = Object.assign(formatSettings, res.formatSettings);
-        document.getElementById('inKepsek').value = formatSettings.kepsekNama;
-        applyEnabledDocTabs();
-        closeModal('adminModal');
-        alert(res.message);
-        if (!document.getElementById('step3').classList.contains('hidden')) renderDocumentPreview();
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Simpan Pengaturan Format ke Server';
-      }
     }
 
     function renderDocumentPreview() {
@@ -1989,11 +1916,15 @@
 
     function openAdminModal() {
       const f = formatSettings;
-      document.getElementById('admYayasan').value = f.kopYayasan || '';
-      document.getElementById('admSekolah').value = f.kopSekolah || '';
-      document.getElementById('admSub').value = f.kopSub || '';
-      document.getElementById('admAlamat').value = f.kopAlamat || '';
-      document.getElementById('admLogo').value = f.logoUrl || '';
+      document.getElementById('admLogoNu').value = f.logoNuUrl || '';
+      document.getElementById('admLogoSekolah').value = f.logoSekolahUrl || '';
+      document.getElementById('admKop1').value = f.kopBaris1 || '';
+      document.getElementById('admKop2').value = f.kopBaris2 || '';
+      document.getElementById('admKop3').value = f.kopBaris3 || '';
+      document.getElementById('admKop4').value = f.kopBaris4 || '';
+      document.getElementById('admKop5').value = f.kopBaris5 || '';
+      document.getElementById('admKop6').value = f.kopBaris6 || '';
+      document.getElementById('admKop7').value = f.kopBaris7 || '';
       document.getElementById('admKepsekNama').value = f.kepsekNama || '';
       document.getElementById('admKepsekNip').value = f.kepsekNip || '';
       document.getElementById('admWakaNama').value = f.wakaNama || '';
@@ -2020,11 +1951,15 @@
       if (enabledDocs.length === 0) return alert('Pilih minimal satu dokumen kelengkapan.');
 
       const newSet = {
-        kopYayasan: document.getElementById('admYayasan').value.trim(),
-        kopSekolah: document.getElementById('admSekolah').value.trim(),
-        kopSub: document.getElementById('admSub').value.trim(),
-        kopAlamat: document.getElementById('admAlamat').value.trim(),
-        logoUrl: document.getElementById('admLogo').value.trim(),
+        logoNuUrl: document.getElementById('admLogoNu').value.trim(),
+        logoSekolahUrl: document.getElementById('admLogoSekolah').value.trim(),
+        kopBaris1: document.getElementById('admKop1').value.trim(),
+        kopBaris2: document.getElementById('admKop2').value.trim(),
+        kopBaris3: document.getElementById('admKop3').value.trim(),
+        kopBaris4: document.getElementById('admKop4').value.trim(),
+        kopBaris5: document.getElementById('admKop5').value.trim(),
+        kopBaris6: document.getElementById('admKop6').value.trim(),
+        kopBaris7: document.getElementById('admKop7').value.trim(),
         kepsekNama: document.getElementById('admKepsekNama').value.trim(),
         kepsekNip: document.getElementById('admKepsekNip').value.trim(),
         wakaNama: document.getElementById('admWakaNama').value.trim(),
@@ -2089,7 +2024,13 @@
 
     function downloadWordDoc() {
       const content = document.getElementById('documentPreviewArea').innerHTML;
-      const blob = new Blob(['<html><head><meta charset="utf-8"></head><body>' + content + '</body></html>'], { type: 'application/msword' });
+      const wordStyles = '<style>' +
+        'body { font-family: "' + formatSettings.fontFamily + '", serif; font-size: 11pt; }' +
+        'table { width: 100%; border-collapse: collapse; }' +
+        'th, td { border: 1px solid #000000; padding: 4px 6px; vertical-align: top; }' +
+        '.kop-table td, .ttd-table td { border: none !important; }' +
+      '</style>';
+      const blob = new Blob(['<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8">' + wordStyles + '</head><body>' + content + '</body></html>'], { type: 'application/msword' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'Administrasi_Soal_' + appState.meta.mapel + '_Kelas_' + appState.meta.kelas + '_Paket_' + paketMode + '.doc';
